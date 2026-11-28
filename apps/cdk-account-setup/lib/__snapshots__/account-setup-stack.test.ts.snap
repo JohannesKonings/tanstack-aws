@@ -15,7 +15,48 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
     "GitHubActionsOidcProviderArn": {
       "Description": "GitHub Actions OIDC provider ARN.",
       "Value": {
-        "Ref": "GitHubActionsOidcSetupProvider281BF7BC",
+        "Fn::Join": [
+          "",
+          [
+            "arn:",
+            {
+              "Ref": "AWS::Partition",
+            },
+            ":iam::",
+            {
+              "Ref": "AWS::AccountId",
+            },
+            ":oidc-provider/token.actions.githubusercontent.com",
+          ],
+        ],
+      },
+    },
+    "GrokBotOpsOidcProviderArn": {
+      "Description": "Cursor OIDC provider ARN for the Grok Bot ops role.",
+      "Value": {
+        "Fn::Join": [
+          "",
+          [
+            "arn:",
+            {
+              "Ref": "AWS::Partition",
+            },
+            ":iam::",
+            {
+              "Ref": "AWS::AccountId",
+            },
+            ":oidc-provider/api.cursor.com",
+          ],
+        ],
+      },
+    },
+    "GrokBotOpsReadOnlyRoleArn": {
+      "Description": "Assume this role from the Cursor Grok Bot ops assistant via OIDC.",
+      "Value": {
+        "Fn::GetAtt": [
+          "GrokBotOpsReadOnlySetupRole0E392F47",
+          "Arn",
+        ],
       },
     },
   },
@@ -27,71 +68,6 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
     },
   },
   "Resources": {
-    "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderHandlerF2C543E0": {
-      "DependsOn": [
-        "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65",
-      ],
-      "Properties": {
-        "Code": {
-          "S3Bucket": "<cdk-bootstrap-role>",
-          "S3Key": "<hash>.zip",
-        },
-        "Handler": "__entrypoint__.handler",
-        "MemorySize": 128,
-        "Role": {
-          "Fn::GetAtt": [
-            "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65",
-            "Arn",
-          ],
-        },
-        "Runtime": "nodejs24.x",
-        "Timeout": 900,
-      },
-      "Type": "AWS::Lambda::Function",
-    },
-    "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Sub": "arn:\${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-          },
-        ],
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": [
-                    "iam:CreateOpenIDConnectProvider",
-                    "iam:DeleteOpenIDConnectProvider",
-                    "iam:UpdateOpenIDConnectProviderThumbprint",
-                    "iam:AddClientIDToOpenIDConnectProvider",
-                    "iam:RemoveClientIDFromOpenIDConnectProvider",
-                  ],
-                  "Effect": "Allow",
-                  "Resource": "*",
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "Inline",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
     "GitHubActionsOidcSetupDeployRole65CF1EFE": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -109,7 +85,20 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
               "Effect": "Allow",
               "Principal": {
                 "Federated": {
-                  "Ref": "GitHubActionsOidcSetupProvider281BF7BC",
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":oidc-provider/token.actions.githubusercontent.com",
+                    ],
+                  ],
                 },
               },
             },
@@ -396,24 +385,148 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
       },
       "Type": "AWS::IAM::Policy",
     },
-    "GitHubActionsOidcSetupProvider281BF7BC": {
-      "DeletionPolicy": "Delete",
+    "GrokBotOpsReadOnlySetupRole0E392F47": {
       "Properties": {
-        "ClientIDList": [
-          "sts.amazonaws.com",
-        ],
-        "CodeHash": "<hash>",
-        "RejectUnauthorized": true,
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderHandlerF2C543E0",
-            "Arn",
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "api.cursor.com:aud": "sts.amazonaws.com",
+                  "api.cursor.com:sub": "user:000000000",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":oidc-provider/api.cursor.com",
+                    ],
+                  ],
+                },
+              },
+            },
           ],
+          "Version": "2012-10-17",
         },
-        "Url": "https://token.actions.githubusercontent.com",
+        "Description": "Read-only operations monitoring for the Cursor Grok Bot ops assistant.",
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/ReadOnlyAccess",
+              ],
+            ],
+          },
+        ],
+        "MaxSessionDuration": 3600,
+        "RoleName": "GrokBotOpsReadOnlyRole",
       },
-      "Type": "Custom::AWSCDKOpenIdConnectProvider",
-      "UpdateReplacePolicy": "Delete",
+      "Type": "AWS::IAM::Role",
+    },
+    "GrokBotOpsReadOnlySetupRoleDefaultPolicyA59E9514": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "ce:Describe*",
+                "ce:Get*",
+                "ce:List*",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "CostExplorerRead",
+            },
+            {
+              "Action": [
+                "cloudformation:DetectStackDrift",
+                "cloudformation:DetectStackResourceDrift",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudformation:*:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":stack/*",
+                  ],
+                ],
+              },
+              "Sid": "CloudFormationDriftDetection",
+            },
+            {
+              "Action": [
+                "dynamodb:BatchExecuteStatement",
+                "dynamodb:BatchGetItem",
+                "dynamodb:ExecuteStatement",
+                "dynamodb:ExecuteTransaction",
+                "dynamodb:GetItem",
+                "dynamodb:GetRecords",
+                "dynamodb:GetShardIterator",
+                "dynamodb:PartiQLSelect",
+                "dynamodb:Query",
+                "dynamodb:Scan",
+                "ec2:GetPasswordData",
+                "ecr:GetAuthorizationToken",
+                "kms:Decrypt",
+                "lambda:GetFunction",
+                "lambda:GetFunctionConfiguration",
+                "lambda:GetLayerVersion",
+                "rds-data:BatchExecuteStatement",
+                "rds-data:ExecuteSql",
+                "rds-data:ExecuteStatement",
+                "redshift-data:BatchExecuteStatement",
+                "redshift-data:ExecuteStatement",
+                "redshift-data:GetStatementResult",
+                "s3:GetObject",
+                "s3:GetObjectAttributes",
+                "s3:GetObjectTorrent",
+                "s3:GetObjectVersion",
+                "s3:GetObjectVersionAttributes",
+                "s3:SelectObjectContent",
+                "secretsmanager:BatchGetSecretValue",
+                "secretsmanager:GetSecretValue",
+                "ssm:GetParameter*",
+              ],
+              "Effect": "Deny",
+              "Resource": "*",
+              "Sid": "DenySecretAndDataPlaneReads",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "GrokBotOpsReadOnlySetupRoleDefaultPolicyA59E9514",
+        "Roles": [
+          {
+            "Ref": "GrokBotOpsReadOnlySetupRole0E392F47",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
   },
   "Rules": {
@@ -449,6 +562,24 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
 exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serverless v2 infrastructure with Data API enabled 1`] = `
 {
   "Outputs": {
+    "GrokBotAlarmDlqArn": {
+      "Description": "Dead-letter queue for failed Grok Bot alarm webhook posts.",
+      "Value": {
+        "Fn::GetAtt": [
+          "ForwardingDeadLetterQueue0A02553D",
+          "Arn",
+        ],
+      },
+    },
+    "GrokBotAlarmRuleArn": {
+      "Description": "EventBridge rule that forwards CloudWatch ALARM events.",
+      "Value": {
+        "Fn::GetAtt": [
+          "ForwardingAlarmRule75D702D6",
+          "Arn",
+        ],
+      },
+    },
     "SharedAuroraClusterArn": {
       "Description": "Shared Aurora PostgreSQL cluster ARN.",
       "Value": {
@@ -1011,6 +1142,183 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "ForwardingAlarmRule75D702D6": {
+      "Properties": {
+        "Description": "Post CloudWatch ALARM state changes to the Grok Bot ops webhook.",
+        "EventPattern": {
+          "detail": {
+            "state": {
+              "value": [
+                "ALARM",
+              ],
+            },
+          },
+          "detail-type": [
+            "CloudWatch Alarm State Change",
+          ],
+          "source": [
+            "aws.cloudwatch",
+          ],
+        },
+        "Name": "GrokBotAlarmStateChange",
+        "State": "ENABLED",
+        "Targets": [
+          {
+            "Arn": "<redacted-name>",
+            "DeadLetterConfig": {
+              "Arn": "<redacted-name>",
+            },
+            "Id": "Target0",
+            "RetryPolicy": {
+              "MaximumEventAgeInSeconds": 86400,
+              "MaximumRetryAttempts": 185,
+            },
+            "RoleArn": "<redacted-name>",
+          },
+        ],
+      },
+      "Type": "AWS::Events::Rule",
+    },
+    "ForwardingConnection33BF1195": {
+      "Properties": {
+        "AuthParameters": {
+          "ApiKeyAuthParameters": {
+            "ApiKeyName": "Authorization",
+            "ApiKeyValue": "Bearer {{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_TOKEN::}}",
+          },
+        },
+        "AuthorizationType": "API_KEY",
+        "Description": "Bearer token for the Grok Bot alarm webhook. The token is resolved from the envs secret at deploy time.",
+        "Name": "GrokBotAlarmWebhook",
+      },
+      "Type": "AWS::Events::Connection",
+    },
+    "ForwardingDeadLetterQueue0A02553D": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "MessageRetentionPeriod": 1209600,
+        "QueueName": "GrokBotAlarmForwardingDlq",
+        "SqsManagedSseEnabled": true,
+      },
+      "Type": "AWS::SQS::Queue",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "ForwardingDeadLetterQueuePolicy39BBD169": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sqs:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false",
+                },
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ForwardingDeadLetterQueue0A02553D",
+                  "Arn",
+                ],
+              },
+            },
+            {
+              "Action": "sqs:SendMessage",
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "ForwardingAlarmRule75D702D6",
+                      "Arn",
+                    ],
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "events.amazonaws.com",
+              },
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ForwardingDeadLetterQueue0A02553D",
+                  "Arn",
+                ],
+              },
+              "Sid": "AllowEventRuleWorkloadRegionAccountSetupStackForwardingAlarmRule6DD093DE",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Queues": [
+          {
+            "Ref": "ForwardingDeadLetterQueue0A02553D",
+          },
+        ],
+      },
+      "Type": "AWS::SQS::QueuePolicy",
+    },
+    "ForwardingDestinationApiDestination2CE278F8": {
+      "Properties": {
+        "ConnectionArn": {
+          "Fn::GetAtt": [
+            "ForwardingConnection33BF1195",
+            "Arn",
+          ],
+        },
+        "Description": "POST CloudWatch alarm events to the Grok Bot ops webhook.",
+        "HttpMethod": "POST",
+        "InvocationEndpoint": "{{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_URL::}}",
+        "InvocationRateLimitPerSecond": 1,
+        "Name": "GrokBotAlarmWebhook",
+      },
+      "Type": "AWS::Events::ApiDestination",
+    },
+    "ForwardingDestinationEventsRole9AEB4AF1": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "events.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "ForwardingDestinationEventsRoleDefaultPolicy76D510DA": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "events:InvokeApiDestination",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ForwardingDestinationApiDestination2CE278F8",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "ForwardingDestinationEventsRoleDefaultPolicy76D510DA",
+        "Roles": [
+          {
+            "Ref": "ForwardingDestinationEventsRole9AEB4AF1",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "SharedAuroraClusterArnParameterD7B51CC3": {
       "Properties": {

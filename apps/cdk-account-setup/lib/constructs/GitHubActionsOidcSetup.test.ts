@@ -17,10 +17,11 @@ describe('GitHubActionsOidcSetup', () => {
     expect(gitHubActionsOidcSetup.oidcProvider).toBeDefined();
     expect(gitHubActionsOidcSetup.deployRole).toBeDefined();
 
-    template.hasResourceProperties('Custom::AWSCDKOpenIdConnectProvider', {
-      Url: githubActionsOidcConfig.oidcUrl,
-      ClientIDList: [githubActionsOidcConfig.oidcAudience],
-    });
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+    expect(JSON.stringify(template.toJSON())).toContain(
+      'oidc-provider/token.actions.githubusercontent.com',
+    );
 
     template.hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {

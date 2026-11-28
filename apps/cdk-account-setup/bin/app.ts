@@ -27,6 +27,7 @@ new AccountSetupStack(app, 'AccountSetupStack', {
     account: accountSetupEnv.AWS_ACCOUNT_ID,
     region: GLOBAL_SERVICES_REGION,
   },
+  cursorOidcSubject: accountSetupEnv.API_CURSOR_SUB,
 });
 
 const accountFoundationStack = new AccountFoundationStack(app, 'AccountFoundationStack', {
@@ -49,6 +50,9 @@ const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
     auroraSnapshotIdentifier: accountSetupEnv.DB_FROM_SNAPSHOT_ARN,
   },
 );
+// Aurora uses the foundation key. Alarm forwarding also reads the webhook URL
+// and token from the envs secret through dynamic references, which are not CDK
+// references, so the dependency is declared here.
 workloadRegionAccountSetupStack.addDependency(accountFoundationStack);
 
 function loadRepoEnv(path: string): void {

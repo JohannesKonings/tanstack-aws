@@ -4,16 +4,15 @@ const AWS_ACCOUNT_ID_PATTERN = /^\d{12}$/;
 const AWS_REGION_PATTERN = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
 const IAM_ROLE_ARN_PATTERN = /^arn:aws[a-zA-Z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const SSO_ROLE_NAME_PATTERN = /^AWSReservedSSO_[\w+=,.@-]{1,64}$/;
+const DB_CLUSTER_SNAPSHOT_ARN_PATTERN =
+  /^arn:aws[a-zA-Z-]*:rds:[a-z0-9-]+:\d{12}:cluster-snapshot:\S+$/;
 
 function optionalEnvString(value: unknown): unknown {
   return value === undefined || value === null || value === '' ? undefined : value;
 }
 
-const DB_CLUSTER_SNAPSHOT_ARN_PATTERN =
-  /^arn:aws[a-zA-Z-]*:rds:[a-z0-9-]+:\d{12}:cluster-snapshot:\S+$/;
-
 function requiredEnv(
-  name: 'AWS_ACCOUNT_ID' | 'CLOUDWATCH_OMNI_ADMIN_ROLE' | 'DB_FROM_SNAPSHOT_ARN',
+  name: 'AWS_ACCOUNT_ID' | 'CLOUDWATCH_OMNI_ADMIN_ROLE' | 'API_CURSOR_SUB' | 'DB_FROM_SNAPSHOT_ARN',
 ) {
   return z.preprocess(
     (value) => value ?? '',
@@ -41,6 +40,14 @@ export const accountSetupEnvSchema = z
       z
         .string()
         .describe('CloudWatch Omni space admin. An IAM role ARN, or an AWSReservedSSO role name.'),
+    ),
+    API_CURSOR_SUB: requiredEnv('API_CURSOR_SUB').pipe(
+      z.string().superRefine((value, ctx) => {
+        const message = oidcSubjectError(value);
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
+        }
+      }),
     ),
     DB_FROM_SNAPSHOT_ARN: requiredEnv('DB_FROM_SNAPSHOT_ARN').pipe(
       z
@@ -71,6 +78,7 @@ export const accountSetupEnvSchema = z
       AWS_ACCOUNT_ID: env.AWS_ACCOUNT_ID,
       AWS_REGION: env.AWS_REGION,
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: adminRoleArn,
+      API_CURSOR_SUB: env.API_CURSOR_SUB,
       DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
     };
   });
@@ -101,6 +109,40 @@ export const githubActionsOidcConfig = {
   allowedRepositorySub: 'repo:JohannesKonings/tanstack-aws:*',
 } as const;
 export type GitHubActionsOidcConfig = typeof githubActionsOidcConfig;
+
+/**
+ * Cursor OIDC issuer for Cloud Agent tokens.
+ * Discovery: https://api.cursor.com/.well-known/openid-configuration
+ * JWKS: https://api.cursor.com/keys
+ */
+export const cursorOidcConfig = {
+  oidcUrl: 'https://api.cursor.com',
+  oidcAudience: 'sts.amazonaws.com',
+} as const;
+
+export type CursorOidcConfig = {
+  readonly oidcUrl: string;
+  readonly oidcAudience: string;
+  readonly allowedSubject: string;
+};
+
+const EXACT_OIDC_SUBJECT_PATTERN = /^[^\s*?]+$/;
+
+export function exactCursorOidcSubject(subject: string): string {
+  const message = oidcSubjectError(subject);
+  if (message) {
+    throw new Error(message);
+  }
+  return subject;
+}
+
+function oidcSubjectError(subject: string): string | undefined {
+  if (!EXACT_OIDC_SUBJECT_PATTERN.test(subject)) {
+    return `API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received ${JSON.stringify(subject)}.`;
+  }
+  return undefined;
+}
+
 type AccountSetupEnvFallbackSource =
   | 'CDK_DEFAULT_ACCOUNT'
   | 'CDK_DEFAULT_REGION'
@@ -119,6 +161,7 @@ export function resolveAccountSetupEnv(
     AWS_ACCOUNT_ID: env.AWS_ACCOUNT_ID ?? env.CDK_DEFAULT_ACCOUNT,
     AWS_REGION: env.AWS_REGION ?? env.CDK_DEFAULT_REGION ?? env.AWS_DEFAULT_REGION ?? undefined,
     CLOUDWATCH_OMNI_ADMIN_ROLE: env.CLOUDWATCH_OMNI_ADMIN_ROLE,
+    API_CURSOR_SUB: env.API_CURSOR_SUB,
     DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
   };
 
