@@ -199,7 +199,7 @@ describe('GrokBotOpsReadOnlySetup', () => {
 
   it('rejects a wildcard subject', () => {
     expect(() => setupStack('user:*')).toThrow(
-      'cursorOidcSubject must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
+      'API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
     );
   });
 

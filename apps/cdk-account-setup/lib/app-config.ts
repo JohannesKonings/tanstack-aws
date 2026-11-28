@@ -9,7 +9,13 @@ function optionalEnvString(value: unknown): unknown {
   return value === undefined || value === null || value === '' ? undefined : value;
 }
 
-function requiredEnv(name: 'AWS_ACCOUNT_ID' | 'CLOUDWATCH_OMNI_ADMIN_ROLE') {
+function requiredEnv(
+  name:
+    | 'AWS_ACCOUNT_ID'
+    | 'CLOUDWATCH_OMNI_ADMIN_ROLE'
+    | 'API_CURSOR_SUB'
+    | 'GROK_BOT_ALARM_WEBHOOK_URL',
+) {
   return z.preprocess(
     (value) => value ?? '',
     z.string().trim().min(1, `Missing required environment variable: ${name}`),
@@ -37,6 +43,22 @@ export const accountSetupEnvSchema = z
         .string()
         .describe('CloudWatch Omni space admin. An IAM role ARN, or an AWSReservedSSO role name.'),
     ),
+    API_CURSOR_SUB: requiredEnv('API_CURSOR_SUB').pipe(
+      z.string().superRefine((value, ctx) => {
+        const message = oidcSubjectError(value);
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
+        }
+      }),
+    ),
+    GROK_BOT_ALARM_WEBHOOK_URL: requiredEnv('GROK_BOT_ALARM_WEBHOOK_URL').pipe(
+      z.string().superRefine((value, ctx) => {
+        const message = httpsWebhookUrlError(value);
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
+        }
+      }),
+    ),
   })
   .transform((env, ctx) => {
     const adminRoleArn = cloudWatchOmniAdminRoleArn(
@@ -57,6 +79,8 @@ export const accountSetupEnvSchema = z
       AWS_ACCOUNT_ID: env.AWS_ACCOUNT_ID,
       AWS_REGION: env.AWS_REGION,
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: adminRoleArn,
+      API_CURSOR_SUB: env.API_CURSOR_SUB,
+      GROK_BOT_ALARM_WEBHOOK_URL: env.GROK_BOT_ALARM_WEBHOOK_URL,
     };
   });
 
@@ -103,71 +127,37 @@ export type CursorOidcConfig = {
   readonly allowedSubject: string;
 };
 
-/** Required CDK context key (`-c cursorOidcSubject=...`). There is no default. */
-export const CURSOR_OIDC_SUBJECT_CONTEXT_KEY = 'cursorOidcSubject';
-
-const MISSING_CURSOR_OIDC_SUBJECT_MESSAGE = `Missing CDK context ${CURSOR_OIDC_SUBJECT_CONTEXT_KEY}. Pass -c ${CURSOR_OIDC_SUBJECT_CONTEXT_KEY}=<exact OIDC sub>. The Account Setup workflow reads API_CURSOR_SUB from the envs secret in us-east-2.`;
-
 const EXACT_OIDC_SUBJECT_PATTERN = /^[^\s*?]+$/;
+const HTTPS_URL_PATTERN = /^https:\/\/\S+$/;
 
-export function resolveCursorOidcSubject(input: {
-  readonly prop?: string;
-  readonly context?: unknown;
-}): string {
-  if (input.prop !== undefined) {
-    return exactCursorOidcSubject(input.prop, 'cursorOidcSubject');
-  }
-  if (input.context === undefined) {
-    throw new Error(MISSING_CURSOR_OIDC_SUBJECT_MESSAGE);
-  }
-  if (typeof input.context !== 'string') {
-    throw new Error(
-      `CDK context ${CURSOR_OIDC_SUBJECT_CONTEXT_KEY} must be a string. Received ${typeof input.context}.`,
-    );
-  }
-  return exactCursorOidcSubject(input.context, `CDK context ${CURSOR_OIDC_SUBJECT_CONTEXT_KEY}`);
-}
-
-function exactCursorOidcSubject(subject: string, source: string): string {
-  if (!EXACT_OIDC_SUBJECT_PATTERN.test(subject)) {
-    throw new Error(
-      `${source} must be an exact OIDC sub with no whitespace or wildcards. Received ${JSON.stringify(subject)}.`,
-    );
+export function exactCursorOidcSubject(subject: string): string {
+  const message = oidcSubjectError(subject);
+  if (message) {
+    throw new Error(message);
   }
   return subject;
 }
 
-/** Required CDK context key (`-c grokBotAlarmWebhookUrl=...`). There is no default. */
-export const GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY = 'grokBotAlarmWebhookUrl';
-
-const HTTPS_URL_PATTERN = /^https:\/\/\S+$/;
-const MISSING_GROK_BOT_ALARM_WEBHOOK_URL_MESSAGE = `Missing CDK context ${GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY}. Pass -c ${GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY}=<https url>. The Account Setup workflow reads GROK_BOT_ALARM_WEBHOOK_URL from the envs secret in us-east-2.`;
-
-export function resolveGrokBotAlarmWebhookUrl(input: {
-  readonly prop?: string;
-  readonly context?: unknown;
-}): string {
-  if (input.prop !== undefined) {
-    return exactHttpsUrl(input.prop, GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY);
+function oidcSubjectError(subject: string): string | undefined {
+  if (!EXACT_OIDC_SUBJECT_PATTERN.test(subject)) {
+    return `API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received ${JSON.stringify(subject)}.`;
   }
-  if (input.context === undefined) {
-    throw new Error(MISSING_GROK_BOT_ALARM_WEBHOOK_URL_MESSAGE);
-  }
-  if (typeof input.context !== 'string') {
-    throw new Error(
-      `CDK context ${GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY} must be a string. Received ${typeof input.context}.`,
-    );
-  }
-  return exactHttpsUrl(input.context, `CDK context ${GROK_BOT_ALARM_WEBHOOK_URL_CONTEXT_KEY}`);
+  return undefined;
 }
 
-function exactHttpsUrl(value: string, source: string): string {
-  if (!HTTPS_URL_PATTERN.test(value)) {
-    throw new Error(
-      `${source} must be an https URL with no whitespace. Received ${JSON.stringify(value)}.`,
-    );
+export function exactHttpsWebhookUrl(value: string): string {
+  const message = httpsWebhookUrlError(value);
+  if (message) {
+    throw new Error(message);
   }
   return value;
+}
+
+function httpsWebhookUrlError(value: string): string | undefined {
+  if (!HTTPS_URL_PATTERN.test(value)) {
+    return `GROK_BOT_ALARM_WEBHOOK_URL must be an https URL with no whitespace. Received ${JSON.stringify(value)}.`;
+  }
+  return undefined;
 }
 type AccountSetupEnvFallbackSource =
   | 'CDK_DEFAULT_ACCOUNT'
@@ -187,6 +177,8 @@ export function resolveAccountSetupEnv(
     AWS_ACCOUNT_ID: env.AWS_ACCOUNT_ID ?? env.CDK_DEFAULT_ACCOUNT,
     AWS_REGION: env.AWS_REGION ?? env.CDK_DEFAULT_REGION ?? env.AWS_DEFAULT_REGION ?? undefined,
     CLOUDWATCH_OMNI_ADMIN_ROLE: env.CLOUDWATCH_OMNI_ADMIN_ROLE,
+    API_CURSOR_SUB: env.API_CURSOR_SUB,
+    GROK_BOT_ALARM_WEBHOOK_URL: env.GROK_BOT_ALARM_WEBHOOK_URL,
   };
 
   const parsedEnv = accountSetupEnvSchema.safeParse(envWithFallbacks);

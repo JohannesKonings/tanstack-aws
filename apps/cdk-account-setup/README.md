@@ -36,17 +36,12 @@ it with STS. The maximum session is 1 hour.
 Trust is an exact match. There is no wildcard:
 
 - `api.cursor.com:aud` = `sts.amazonaws.com`
-- `api.cursor.com:sub` = the `cursorOidcSubject` context value
+- `api.cursor.com:sub` = `API_CURSOR_SUB`
 
-`cursorOidcSubject` has no default. Synth fails when it is missing, and when
-the value contains `*`, `?`, or whitespace. Set it with stack prop
-`cursorOidcSubject` or CDK context `-c cursorOidcSubject=...`. The prop wins.
-The subject is not stored in this repository. It lives in the `envs` secret in
-`us-east-2` under the JSON key `API_CURSOR_SUB`. The Account Setup workflow
-reads that key from `us-east-2` at deploy time and passes
-`-c cursorOidcSubject=...`. The workflow masks the value in logs and redacts it
-from the CDK diff comment. Outputs are `GrokBotOpsReadOnlyRoleArn` and
-`GrokBotOpsOidcProviderArn`.
+`API_CURSOR_SUB` has no default. Synth fails when it is missing, and when the
+value contains `*`, `?`, or whitespace. Varlock loads it from the `envs` secret
+in `us-east-2`. It is not stored in this repository. Outputs are
+`GrokBotOpsReadOnlyRoleArn` and `GrokBotOpsOidcProviderArn`.
 
 ```sh
 aws sts assume-role-with-web-identity \
@@ -85,9 +80,9 @@ customer-managed key would require `kms:Decrypt`, which this role denies.
 
 The role deploys with `AccountSetupStack` through the Account Setup workflow
 (`cdk deploy --all` on merge to `main`). For this repository that workflow
-targets the examples-tanstack account `412827817239`. Deploy reads
-`API_CURSOR_SUB` from the `envs` secret before it synths. Local deploys use
-the commands in Usage below, with your own `-c cursorOidcSubject=` value.
+targets the examples-tanstack account `412827817239`. Deploy loads
+`API_CURSOR_SUB` from the `envs` secret through Varlock. Local deploys use the
+commands in Usage below.
 
 ### Grok Bot alarm forwarding
 
@@ -113,16 +108,14 @@ CloudWatch alarm in us-east-2 enters ALARM
 The webhook URL and the bearer token are not in this repository. Both are keys
 in the `envs` secret in `us-east-2`:
 
-| Key                            | How it is used                                                                                                                            |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `GROK_BOT_ALARM_WEBHOOK_URL`   | Passed at deploy as `-c grokBotAlarmWebhookUrl=...`. Synth fails when it is missing or is not an https URL.                               |
-| `GROK_BOT_ALARM_WEBHOOK_TOKEN` | CloudFormation dynamic reference on the EventBridge connection. The header value is `Bearer <token>`. The token is not a synth parameter. |
+| Key                            | How it is used                                                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `GROK_BOT_ALARM_WEBHOOK_URL`   | Varlock loads it at synth. Synth fails when it is missing or is not an https URL.                                                      |
+| `GROK_BOT_ALARM_WEBHOOK_TOKEN` | CloudFormation dynamic reference on the EventBridge connection. The header value is `Bearer <token>`. Varlock does not load the token. |
 
-Create both keys before deploying. The Account Setup workflow reads the URL,
-checks that the token key exists, masks the URL, and redacts it from the CDK
-diff comment. CloudFormation resolves the token in `us-east-2`, the same region
-as the secret and the rule. `GrokBotAlarmForwardingStack` deploys with the
-other account setup stacks.
+Create both keys before deploying. CloudFormation resolves the token in
+`us-east-2`, the same region as the secret and the rule.
+`GrokBotAlarmForwardingStack` deploys with the other account setup stacks.
 
 ### Shared Aurora SSM Parameters
 
@@ -182,6 +175,8 @@ AWS credentials are a prerequisite; the command fails when they are missing.
 
 - `AWS_ACCOUNT_ID`
 - `CLOUDWATCH_OMNI_ADMIN_ROLE`
+- `API_CURSOR_SUB`
+- `GROK_BOT_ALARM_WEBHOOK_URL`
 
 `AWS_REGION` is optional and ignored for stack region placement. Regions are
 centrally defined in `lib/workload-region.ts`.
@@ -191,36 +186,40 @@ The secret value is a JSON object:
 ```json
 {
   "AWS_ACCOUNT_ID": "123456789012",
-  "CLOUDWATCH_OMNI_ADMIN_ROLE": "AWSReservedSSO_AdministratorAccess_example"
+  "CLOUDWATCH_OMNI_ADMIN_ROLE": "AWSReservedSSO_AdministratorAccess_example",
+  "API_CURSOR_SUB": "user:000000000",
+  "GROK_BOT_ALARM_WEBHOOK_URL": "https://example.com/grok-bot-alarms",
+  "GROK_BOT_ALARM_WEBHOOK_TOKEN": "replace-me"
 }
 ```
 
-Varlock reads each key (`awsSecret("envs#AWS_ACCOUNT_ID")`,
-`awsSecret("envs#CLOUDWATCH_OMNI_ADMIN_ROLE")`). Set
-`CLOUDWATCH_OMNI_ADMIN_ROLE` to an IAM role ARN, or to an `AWSReservedSSO_` role
-name, to grant that role Space Admin on the Omni space in addition to the
-CloudFormation execution role that creates the space.
+Varlock reads `AWS_ACCOUNT_ID`, `CLOUDWATCH_OMNI_ADMIN_ROLE`, `API_CURSOR_SUB`,
+and `GROK_BOT_ALARM_WEBHOOK_URL`. It does not read
+`GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves that key on the
+EventBridge connection. Set `CLOUDWATCH_OMNI_ADMIN_ROLE` to an IAM role ARN, or
+to an `AWSReservedSSO_` role name, to grant that role Space Admin on the Omni
+space in addition to the CloudFormation execution role that creates the space.
 
-CDK does not write secret values. `resolveAccountSetupEnv` throws when either
-value is missing. Set them in the `envs` secret. A repository `.env` value is
-used only when that variable is not already set.
+CDK does not write secret values. `resolveAccountSetupEnv` throws when a
+required value is missing. Set them in the `envs` secret. A repository `.env`
+value is used only when that variable is not already set. The subject and
+webhook URL in the example are placeholders.
 
 ## Usage
 
 From the repository root:
 
 ```sh
-vp run cdk:account -- synth -c cursorOidcSubject=user:000000000 -c grokBotAlarmWebhookUrl=https://example.com/grok-bot-alarms
+vp run cdk:account -- synth
 ```
 
-`user:000000000` and `https://example.com/grok-bot-alarms` are placeholders.
-Pass the exact subject and the https webhook URL. Synth fails if either
-context value is omitted.
+Synth fails when `API_CURSOR_SUB` or `GROK_BOT_ALARM_WEBHOOK_URL` is missing
+from the environment Varlock loads.
 
 Deploy the account setup stacks locally:
 
 ```sh
-vp run cdk:account -- deploy --all -c cursorOidcSubject=user:000000000 -c grokBotAlarmWebhookUrl=https://example.com/grok-bot-alarms
+vp run cdk:account -- deploy --all
 ```
 
 Run package-scoped validation:

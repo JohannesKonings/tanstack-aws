@@ -27,6 +27,7 @@ new AccountSetupStack(app, 'AccountSetupStack', {
     account: accountSetupEnv.AWS_ACCOUNT_ID,
     region: GLOBAL_SERVICES_REGION,
   },
+  cursorOidcSubject: accountSetupEnv.API_CURSOR_SUB,
 });
 
 const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
@@ -49,6 +50,7 @@ const grokBotAlarmForwardingStack = new GrokBotAlarmForwardingStack(
       account: accountSetupEnv.AWS_ACCOUNT_ID,
       region: WORKLOAD_REGION,
     },
+    grokBotAlarmWebhookUrl: accountSetupEnv.GROK_BOT_ALARM_WEBHOOK_URL,
   },
 );
 // The envs secret is created by the workload-region stack. The alarm stack

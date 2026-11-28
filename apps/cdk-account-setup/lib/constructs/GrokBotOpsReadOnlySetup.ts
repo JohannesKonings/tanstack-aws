@@ -8,7 +8,7 @@ import {
   WebIdentityPrincipal,
 } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
-import { type CursorOidcConfig, resolveCursorOidcSubject } from '../app-config.ts';
+import { type CursorOidcConfig, exactCursorOidcSubject } from '../app-config.ts';
 
 const ROLE_NAME = 'GrokBotOpsReadOnlyRole';
 const READ_ONLY_ACCESS_POLICY = 'ReadOnlyAccess';
@@ -71,7 +71,7 @@ export class GrokBotOpsReadOnlySetup extends Construct {
   constructor(scope: Construct, id: string, props: GrokBotOpsReadOnlySetupProps) {
     super(scope, id);
 
-    const allowedSubject = resolveCursorOidcSubject({ prop: props.config.allowedSubject });
+    const allowedSubject = exactCursorOidcSubject(props.config.allowedSubject);
     const issuerHost = oidcIssuerHost(props.config.oidcUrl);
 
     this.oidcProvider = new OpenIdConnectProvider(this, 'Provider', {

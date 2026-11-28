@@ -1,24 +1,16 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
-import {
-  CURSOR_OIDC_SUBJECT_CONTEXT_KEY,
-  cursorOidcConfig,
-  githubActionsOidcConfig,
-  resolveCursorOidcSubject,
-} from './app-config.ts';
+import { cursorOidcConfig, exactCursorOidcSubject, githubActionsOidcConfig } from './app-config.ts';
 import { GitHubActionsOidcSetup } from './constructs/GitHubActionsOidcSetup.ts';
 import { GrokBotOpsReadOnlySetup } from './constructs/GrokBotOpsReadOnlySetup.ts';
 
 export interface AccountSetupStackProps extends cdk.StackProps {
-  /**
-   * Exact Cursor OIDC `sub` allowed to assume the Grok Bot ops role.
-   * Overrides CDK context `cursorOidcSubject`. Synth fails when both are omitted.
-   */
-  readonly cursorOidcSubject?: string;
+  /** Exact Cursor OIDC `sub` from `API_CURSOR_SUB`. */
+  readonly cursorOidcSubject: string;
 }
 
 export class AccountSetupStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: AccountSetupStackProps) {
+  constructor(scope: Construct, id: string, props: AccountSetupStackProps) {
     super(scope, id, props);
 
     // Deferred until CloudFormation AWS::Logs::AccountPolicy supports RETENTION_POLICY.
@@ -42,10 +34,7 @@ export class AccountSetupStack extends cdk.Stack {
       config: {
         oidcUrl: cursorOidcConfig.oidcUrl,
         oidcAudience: cursorOidcConfig.oidcAudience,
-        allowedSubject: resolveCursorOidcSubject({
-          prop: props?.cursorOidcSubject,
-          context: this.node.tryGetContext(CURSOR_OIDC_SUBJECT_CONTEXT_KEY),
-        }),
+        allowedSubject: exactCursorOidcSubject(props.cursorOidcSubject),
       },
     });
 

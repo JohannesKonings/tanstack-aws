@@ -2,11 +2,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vite-plus/test';
 import { snapshotSafeTemplate } from '../../../tooling/cdk-snapshot.ts';
 import { AccountSetupStack } from './account-setup-stack.ts';
-import {
-  githubActionsOidcConfig,
-  resolveAccountSetupEnv,
-  resolveCursorOidcSubject,
-} from './app-config.ts';
+import { githubActionsOidcConfig, resolveAccountSetupEnv } from './app-config.ts';
 import { createAccountSetupApp } from './cdk-app.ts';
 import { WorkloadRegionAccountSetupStack } from './workload-region-account-setup-stack.ts';
 
@@ -14,6 +10,12 @@ const ACCOUNT_ID = '123456789012';
 const WORKLOAD_REGION = 'us-east-2';
 const OMNI_ADMIN_ROLE_NAME = 'AWSReservedSSO_AdministratorAccess_example';
 const OMNI_ADMIN_ROLE_ARN = `arn:aws:iam::${ACCOUNT_ID}:role/aws-reserved/sso.amazonaws.com/${OMNI_ADMIN_ROLE_NAME}`;
+const TEST_CURSOR_OIDC_SUBJECT = 'user:000000000';
+const TEST_WEBHOOK_URL = 'https://example.com/grok-bot-alarms';
+const SECRET_ENV = {
+  API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
+  GROK_BOT_ALARM_WEBHOOK_URL: TEST_WEBHOOK_URL,
+} as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -86,11 +88,13 @@ describe('resolveAccountSetupEnv', () => {
         AWS_ACCOUNT_ID: '123456789012',
         AWS_REGION: 'us-east-2',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toEqual({
       AWS_ACCOUNT_ID: '123456789012',
       AWS_REGION: 'us-east-2',
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: OMNI_ADMIN_ROLE_ARN,
+      ...SECRET_ENV,
     });
   });
 
@@ -98,6 +102,7 @@ describe('resolveAccountSetupEnv', () => {
     expect(() =>
       resolveAccountSetupEnv({
         AWS_REGION: 'us-east-2',
+        ...SECRET_ENV,
       }),
     ).toThrow('Missing required environment variable: AWS_ACCOUNT_ID');
   });
@@ -108,11 +113,13 @@ describe('resolveAccountSetupEnv', () => {
         CDK_DEFAULT_ACCOUNT: '123456789012',
         CDK_DEFAULT_REGION: 'us-east-2',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toEqual({
       AWS_ACCOUNT_ID: '123456789012',
       AWS_REGION: 'us-east-2',
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: OMNI_ADMIN_ROLE_ARN,
+      ...SECRET_ENV,
     });
   });
 
@@ -122,11 +129,13 @@ describe('resolveAccountSetupEnv', () => {
         AWS_ACCOUNT_ID: '123456789012',
         AWS_DEFAULT_REGION: 'us-east-2',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toEqual({
       AWS_ACCOUNT_ID: '123456789012',
       AWS_REGION: 'us-east-2',
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: OMNI_ADMIN_ROLE_ARN,
+      ...SECRET_ENV,
     });
   });
 
@@ -135,11 +144,13 @@ describe('resolveAccountSetupEnv', () => {
       resolveAccountSetupEnv({
         AWS_ACCOUNT_ID: '123456789012',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toEqual({
       AWS_ACCOUNT_ID: '123456789012',
       AWS_REGION: undefined,
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: OMNI_ADMIN_ROLE_ARN,
+      ...SECRET_ENV,
     });
   });
 
@@ -148,6 +159,7 @@ describe('resolveAccountSetupEnv', () => {
       resolveAccountSetupEnv({
         AWS_ACCOUNT_ID: '123456789012',
         CLOUDWATCH_OMNI_ADMIN_ROLE: 'AWSReservedSSO_AdministratorAccess_example',
+        ...SECRET_ENV,
       }).CLOUDWATCH_OMNI_ADMIN_ROLE_ARN,
     ).toBe(
       'arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_example',
@@ -160,6 +172,7 @@ describe('resolveAccountSetupEnv', () => {
       resolveAccountSetupEnv({
         AWS_ACCOUNT_ID: '123456789012',
         CLOUDWATCH_OMNI_ADMIN_ROLE: roleArn,
+        ...SECRET_ENV,
       }).CLOUDWATCH_OMNI_ADMIN_ROLE_ARN,
     ).toBe(roleArn);
   });
@@ -169,6 +182,7 @@ describe('resolveAccountSetupEnv', () => {
       resolveAccountSetupEnv({
         AWS_ACCOUNT_ID: '123456789012',
         AWS_REGION: 'us-east-2',
+        ...SECRET_ENV,
       }),
     ).toThrow('Missing required environment variable: CLOUDWATCH_OMNI_ADMIN_ROLE');
   });
@@ -178,6 +192,7 @@ describe('resolveAccountSetupEnv', () => {
       resolveAccountSetupEnv({
         AWS_ACCOUNT_ID: '123456789012',
         CLOUDWATCH_OMNI_ADMIN_ROLE: 'not-a-role',
+        ...SECRET_ENV,
       }),
     ).toThrow('CLOUDWATCH_OMNI_ADMIN_ROLE must be an IAM role ARN or an AWSReservedSSO role name');
   });
@@ -188,6 +203,7 @@ describe('resolveAccountSetupEnv', () => {
         AWS_ACCOUNT_ID: '12345',
         AWS_REGION: 'us-east-2',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toThrow('AWS_ACCOUNT_ID must be a 12-digit AWS account ID');
   });
@@ -198,58 +214,71 @@ describe('resolveAccountSetupEnv', () => {
         AWS_ACCOUNT_ID: '123456789012',
         AWS_REGION: 'invalid-region',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
       }),
     ).toThrow('AWS_REGION must look like an AWS region, for example us-east-2');
   });
+
+  it('throws when API_CURSOR_SUB is missing', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        GROK_BOT_ALARM_WEBHOOK_URL: TEST_WEBHOOK_URL,
+      }),
+    ).toThrow('Missing required environment variable: API_CURSOR_SUB');
+  });
+
+  it('throws when API_CURSOR_SUB is a wildcard', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
+        API_CURSOR_SUB: 'user:*',
+      }),
+    ).toThrow(
+      'API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
+    );
+  });
+
+  it('throws when GROK_BOT_ALARM_WEBHOOK_URL is missing', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
+      }),
+    ).toThrow('Missing required environment variable: GROK_BOT_ALARM_WEBHOOK_URL');
+  });
+
+  it('throws when GROK_BOT_ALARM_WEBHOOK_URL is not https', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
+        GROK_BOT_ALARM_WEBHOOK_URL: 'http://example.com/hook',
+      }),
+    ).toThrow(
+      'GROK_BOT_ALARM_WEBHOOK_URL must be an https URL with no whitespace. Received "http://example.com/hook".',
+    );
+  });
 });
 
-const TEST_CURSOR_OIDC_SUBJECT = 'user:000000000';
-
-function accountSetupApp(subject: string = TEST_CURSOR_OIDC_SUBJECT) {
-  const app = createAccountSetupApp();
-  app.node.setContext('cursorOidcSubject', subject);
-  return app;
+function accountSetupStack(region: string, subject = TEST_CURSOR_OIDC_SUBJECT) {
+  return new AccountSetupStack(createAccountSetupApp(), 'AccountSetupStack', {
+    env: {
+      account: ACCOUNT_ID,
+      region,
+    },
+    cursorOidcSubject: subject,
+  });
 }
-
-describe('resolveCursorOidcSubject', () => {
-  it('throws when the subject is missing', () => {
-    expect(() => resolveCursorOidcSubject({})).toThrow(
-      'Missing CDK context cursorOidcSubject. Pass -c cursorOidcSubject=<exact OIDC sub>. The Account Setup workflow reads API_CURSOR_SUB from the envs secret in us-east-2.',
-    );
-  });
-
-  it('uses CDK context when the stack prop is omitted', () => {
-    expect(resolveCursorOidcSubject({ context: 'team_id:42' })).toBe('team_id:42');
-  });
-
-  it('lets the stack prop override context', () => {
-    expect(resolveCursorOidcSubject({ prop: 'user:7', context: 'team_id:42' })).toBe('user:7');
-  });
-
-  it('rejects wildcard, empty, and non-string subjects', () => {
-    expect(() => resolveCursorOidcSubject({ prop: 'user:*' })).toThrow(
-      'cursorOidcSubject must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
-    );
-    expect(() => resolveCursorOidcSubject({ context: 'user:1?' })).toThrow(
-      'CDK context cursorOidcSubject must be an exact OIDC sub with no whitespace or wildcards. Received "user:1?".',
-    );
-    expect(() => resolveCursorOidcSubject({ prop: ' user:1' })).toThrow(/wildcards/);
-    expect(() => resolveCursorOidcSubject({ context: '' })).toThrow(/wildcards/);
-    expect(() => resolveCursorOidcSubject({ context: 42 })).toThrow(
-      'CDK context cursorOidcSubject must be a string. Received number.',
-    );
-  });
-});
 
 describe('AccountSetupStack', () => {
   it('creates GitHub OIDC deployment resources for this repository only', () => {
-    const app = accountSetupApp();
-    const stack = new AccountSetupStack(app, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-2',
-      },
-    });
+    const stack = accountSetupStack('us-east-2');
 
     const template = Template.fromStack(stack);
     template.resourceCountIs('AWS::EC2::VPC', 0);
@@ -307,14 +336,8 @@ describe('AccountSetupStack', () => {
     expect(snapshotSafeTemplate(templateJson)).toMatchSnapshot();
   });
 
-  it('trusts the Cursor subject from context and lets a prop override it', () => {
-    const app = accountSetupApp();
-    const stack = new AccountSetupStack(app, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-1',
-      },
-    });
+  it('trusts the Cursor subject passed to the stack', () => {
+    const stack = accountSetupStack('us-east-1');
     const template = Template.fromStack(stack);
 
     template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 2);
@@ -341,87 +364,39 @@ describe('AccountSetupStack', () => {
       },
     });
 
-    const contextApp = createAccountSetupApp();
-    contextApp.node.setContext('cursorOidcSubject', 'team_id:42');
-    const contextStack = new AccountSetupStack(contextApp, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-1',
-      },
-    });
-    Template.fromStack(contextStack).hasResourceProperties('AWS::IAM::Role', {
-      RoleName: 'GrokBotOpsReadOnlyRole',
-      AssumeRolePolicyDocument: {
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Condition: {
-              StringEquals: {
-                'api.cursor.com:sub': 'team_id:42',
+    Template.fromStack(accountSetupStack('us-east-1', 'team_id:42')).hasResourceProperties(
+      'AWS::IAM::Role',
+      {
+        RoleName: 'GrokBotOpsReadOnlyRole',
+        AssumeRolePolicyDocument: {
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Condition: {
+                StringEquals: {
+                  'api.cursor.com:sub': 'team_id:42',
+                },
               },
-            },
-          }),
-        ]),
+            }),
+          ]),
+        },
       },
-    });
-
-    const propApp = createAccountSetupApp();
-    propApp.node.setContext('cursorOidcSubject', 'team_id:42');
-    const propStack = new AccountSetupStack(propApp, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-1',
-      },
-      cursorOidcSubject: 'user:7',
-    });
-    Template.fromStack(propStack).hasResourceProperties('AWS::IAM::Role', {
-      RoleName: 'GrokBotOpsReadOnlyRole',
-      AssumeRolePolicyDocument: {
-        Statement: Match.arrayWith([
-          Match.objectLike({
-            Condition: {
-              StringEquals: {
-                'api.cursor.com:sub': 'user:7',
-              },
-            },
-          }),
-        ]),
-      },
-    });
+    );
   });
 
-  it('fails when cursorOidcSubject is missing', () => {
-    const app = createAccountSetupApp();
-    expect(
-      () =>
-        new AccountSetupStack(app, 'AccountSetupStack', {
-          env: {
-            account: '123456789012',
-            region: 'us-east-1',
-          },
-        }),
-    ).toThrow(/Missing CDK context cursorOidcSubject/);
+  it('rejects a wildcard Cursor subject', () => {
+    expect(() => accountSetupStack('us-east-1', 'user:*')).toThrow(
+      'API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
+    );
   });
 
   it('defers the account-level log retention policy until CloudFormation supports it', () => {
-    const app = accountSetupApp();
-    const stack = new AccountSetupStack(app, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-1',
-      },
-    });
+    const stack = accountSetupStack('us-east-1');
 
     expectAccountLogRetentionPolicyDeferred(Template.fromStack(stack));
   });
 
   it('does not create agent spaces', () => {
-    const app = accountSetupApp();
-    const stack = new AccountSetupStack(app, 'AccountSetupStack', {
-      env: {
-        account: '123456789012',
-        region: 'us-east-1',
-      },
-    });
+    const stack = accountSetupStack('us-east-1');
 
     const template = Template.fromStack(stack);
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 0);
@@ -430,13 +405,7 @@ describe('AccountSetupStack', () => {
   });
 
   it('does not create a CloudWatch Omni domain, space, or space operator role', () => {
-    const app = accountSetupApp();
-    const stack = new AccountSetupStack(app, 'AccountSetupStack', {
-      env: {
-        account: ACCOUNT_ID,
-        region: 'us-east-1',
-      },
-    });
+    const stack = accountSetupStack('us-east-1');
 
     const template = Template.fromStack(stack);
     template.resourceCountIs('AWS::CloudWatch::Domain', 0);
