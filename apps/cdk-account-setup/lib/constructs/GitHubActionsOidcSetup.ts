@@ -1,6 +1,7 @@
 import { Aws, Validations } from 'aws-cdk-lib';
 import {
-  OpenIdConnectProvider,
+  type IOidcProvider,
+  OidcProviderNative,
   PolicyStatement,
   Role,
   WebIdentityPrincipal,
@@ -32,16 +33,19 @@ type GitHubActionsOidcSetupProps = {
 };
 
 export class GitHubActionsOidcSetup extends Construct {
-  public readonly oidcProvider: OpenIdConnectProvider;
+  public readonly oidcProvider: IOidcProvider;
   public readonly deployRole: Role;
 
   constructor(scope: Construct, id: string, props: GitHubActionsOidcSetupProps) {
     super(scope, id);
 
-    this.oidcProvider = new OpenIdConnectProvider(this, 'Provider', {
-      url: props.config.oidcUrl,
-      clientIds: [props.config.oidcAudience],
-    });
+    // The provider already exists. Retain on the previous deploy keeps IAM from
+    // deleting it when this custom resource leaves the stack.
+    this.oidcProvider = OidcProviderNative.fromOidcProviderArn(
+      this,
+      'Provider',
+      oidcProviderArn(props.config.oidcUrl),
+    );
 
     this.deployRole = new Role(this, 'DeployRole', {
       roleName: 'GitHubActionsCdkDeployRole',
@@ -113,4 +117,8 @@ export class GitHubActionsOidcSetup extends Construct {
       },
     );
   }
+}
+
+function oidcProviderArn(oidcUrl: string): string {
+  return `arn:${Aws.PARTITION}:iam::${Aws.ACCOUNT_ID}:oidc-provider/${new URL(oidcUrl).host}`;
 }

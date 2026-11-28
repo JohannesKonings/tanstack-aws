@@ -317,10 +317,11 @@ describe('AccountSetupStack', () => {
     template.resourceCountIs('AWS::RDS::DBCluster', 0);
     template.resourceCountIs('AWS::RDS::DBInstance', 0);
 
-    template.hasResourceProperties('Custom::AWSCDKOpenIdConnectProvider', {
-      Url: githubActionsOidcConfig.oidcUrl,
-      ClientIDList: [githubActionsOidcConfig.oidcAudience],
-    });
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+    expect(JSON.stringify(template.toJSON())).toContain(
+      'oidc-provider/token.actions.githubusercontent.com',
+    );
 
     template.hasResourceProperties('AWS::IAM::Role', {
       AssumeRolePolicyDocument: {
@@ -372,11 +373,9 @@ describe('AccountSetupStack', () => {
     const stack = accountSetupStack('us-east-1');
     const template = Template.fromStack(stack);
 
-    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 2);
-    template.hasResourceProperties('Custom::AWSCDKOpenIdConnectProvider', {
-      Url: 'https://api.cursor.com',
-      ClientIDList: ['sts.amazonaws.com'],
-    });
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::Lambda::Function', 0);
+    expect(JSON.stringify(template.toJSON())).toContain('oidc-provider/api.cursor.com');
     template.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'GrokBotOpsReadOnlyRole',
       MaxSessionDuration: 3600,

@@ -93,10 +93,9 @@ describe('GrokBotOpsReadOnlySetup', () => {
     expect(setup.oidcProvider).toBeDefined();
     expect(setup.role).toBeDefined();
 
-    template.hasResourceProperties('Custom::AWSCDKOpenIdConnectProvider', {
-      Url: 'https://api.cursor.com',
-      ClientIDList: ['sts.amazonaws.com'],
-    });
+    template.resourceCountIs('Custom::AWSCDKOpenIdConnectProvider', 0);
+    template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+    expect(JSON.stringify(template.toJSON())).toContain('oidc-provider/api.cursor.com');
 
     template.hasResourceProperties('AWS::IAM::Role', {
       RoleName: 'GrokBotOpsReadOnlyRole',
@@ -113,7 +112,18 @@ describe('GrokBotOpsReadOnlySetup', () => {
             Action: 'sts:AssumeRoleWithWebIdentity',
             Effect: 'Allow',
             Principal: {
-              Federated: { Ref: Match.anyValue() },
+              Federated: {
+                'Fn::Join': [
+                  '',
+                  [
+                    'arn:',
+                    { Ref: 'AWS::Partition' },
+                    ':iam::',
+                    { Ref: 'AWS::AccountId' },
+                    ':oidc-provider/api.cursor.com',
+                  ],
+                ],
+              },
             },
             Condition: {
               StringEquals: {

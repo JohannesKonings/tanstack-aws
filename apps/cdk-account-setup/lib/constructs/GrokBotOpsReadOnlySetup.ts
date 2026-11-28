@@ -1,8 +1,9 @@
 import { Aws, Duration, Validations } from 'aws-cdk-lib';
 import {
   Effect,
+  type IOidcProvider,
   ManagedPolicy,
-  OpenIdConnectProvider,
+  OidcProviderNative,
   PolicyStatement,
   Role,
   WebIdentityPrincipal,
@@ -65,7 +66,7 @@ type GrokBotOpsReadOnlySetupProps = {
  * ops assistant assumes with AssumeRoleWithWebIdentity.
  */
 export class GrokBotOpsReadOnlySetup extends Construct {
-  public readonly oidcProvider: OpenIdConnectProvider;
+  public readonly oidcProvider: IOidcProvider;
   public readonly role: Role;
 
   constructor(scope: Construct, id: string, props: GrokBotOpsReadOnlySetupProps) {
@@ -74,10 +75,13 @@ export class GrokBotOpsReadOnlySetup extends Construct {
     const allowedSubject = exactCursorOidcSubject(props.config.allowedSubject);
     const issuerHost = oidcIssuerHost(props.config.oidcUrl);
 
-    this.oidcProvider = new OpenIdConnectProvider(this, 'Provider', {
-      url: props.config.oidcUrl,
-      clientIds: [props.config.oidcAudience],
-    });
+    // The provider already exists. Retain on the previous deploy keeps IAM from
+    // deleting it when this custom resource leaves the stack.
+    this.oidcProvider = OidcProviderNative.fromOidcProviderArn(
+      this,
+      'Provider',
+      oidcProviderArn(props.config.oidcUrl),
+    );
 
     this.role = new Role(this, 'Role', {
       roleName: ROLE_NAME,
@@ -163,4 +167,8 @@ export class GrokBotOpsReadOnlySetup extends Construct {
 
 function oidcIssuerHost(oidcUrl: string): string {
   return new URL(oidcUrl).host;
+}
+
+function oidcProviderArn(oidcUrl: string): string {
+  return `arn:${Aws.PARTITION}:iam::${Aws.ACCOUNT_ID}:oidc-provider/${oidcIssuerHost(oidcUrl)}`;
 }
