@@ -13,7 +13,6 @@ import { AccountFoundationStack } from '../lib/account-foundation-stack.ts';
 import { AccountSetupStack } from '../lib/account-setup-stack.ts';
 import { resolveAccountSetupEnv } from '../lib/app-config.ts';
 import { createAccountSetupApp } from '../lib/cdk-app.ts';
-import { GrokBotAlarmForwardingStack } from '../lib/grok-bot-alarm-forwarding-stack.ts';
 import { WorkloadRegionAccountSetupStack } from '../lib/workload-region-account-setup-stack.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -51,21 +50,10 @@ const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
     auroraSnapshotIdentifier: accountSetupEnv.DB_FROM_SNAPSHOT_ARN,
   },
 );
+// Aurora uses the foundation key. Alarm forwarding also reads the webhook URL
+// and token from the envs secret through dynamic references, which are not CDK
+// references, so the dependency is declared here.
 workloadRegionAccountSetupStack.addDependency(accountFoundationStack);
-
-const grokBotAlarmForwardingStack = new GrokBotAlarmForwardingStack(
-  app,
-  'GrokBotAlarmForwardingStack',
-  {
-    env: {
-      account: accountSetupEnv.AWS_ACCOUNT_ID,
-      region: WORKLOAD_REGION,
-    },
-  },
-);
-// The webhook URL and token are dynamic references to the envs secret. That
-// reference is not a CDK reference, so the dependency is declared here.
-grokBotAlarmForwardingStack.addDependency(accountFoundationStack);
 
 function loadRepoEnv(path: string): void {
   let contents: string;

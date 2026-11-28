@@ -4,6 +4,7 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { AgentSpaces } from './constructs/AgentSpaces.ts';
 import { CloudWatchOmniSetup } from './constructs/CloudWatchOmniSetup.ts';
+import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
 import { SharedAuroraPostgresServerlessV2 } from './constructs/SharedAuroraPostgresServerlessV2.ts';
 
 export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
@@ -72,6 +73,19 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
 
     new CloudWatchOmniSetup(this, 'CloudWatchOmniSetup', {
       adminRoleArn: props.cloudWatchOmniAdminRoleArn,
+    });
+
+    // Construct id stays `Forwarding` so logical IDs match the former
+    // GrokBotAlarmForwardingStack and a same-region stack refactor can move them.
+    const forwarding = new GrokBotAlarmForwarding(this, 'Forwarding');
+
+    new cdk.CfnOutput(this, 'GrokBotAlarmRuleArn', {
+      value: forwarding.rule.ruleArn,
+      description: 'EventBridge rule that forwards CloudWatch ALARM events.',
+    });
+    new cdk.CfnOutput(this, 'GrokBotAlarmDlqArn', {
+      value: forwarding.deadLetterQueue.queueArn,
+      description: 'Dead-letter queue for failed Grok Bot alarm webhook posts.',
     });
   }
 }

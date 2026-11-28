@@ -1,4 +1,6 @@
+import type { PolicyValidationPluginReport } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
+import { AwsSolutionsChecks, ServerlessChecks } from 'cdk-nag';
 import { describe, expect, it } from 'vite-plus/test';
 import { snapshotSafeTemplate } from '../../../tooling/cdk-snapshot.ts';
 import { AccountFoundationStack } from './account-foundation-stack.ts';
@@ -14,6 +16,8 @@ const OMNI_ADMIN_ROLE_ARN = `arn:aws:iam::${ACCOUNT_ID}:role/aws-reserved/sso.am
 const TEST_CURSOR_OIDC_SUBJECT = 'user:000000000';
 const DB_FROM_SNAPSHOT_ARN =
   'arn:aws:rds:us-east-2:123456789012:cluster-snapshot:tanstackaws-account-key';
+const WEBHOOK_URL_REFERENCE =
+  '{{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_URL::}}';
 const SECRET_ENV = {
   API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
   DB_FROM_SNAPSHOT_ARN,
@@ -69,6 +73,14 @@ function workloadRegionStack(
     ...props,
     auroraSnapshotIdentifier: props.auroraSnapshotIdentifier ?? DB_FROM_SNAPSHOT_ARN,
   });
+}
+
+function forwardingViolations(report: PolicyValidationPluginReport) {
+  return report.violations.filter((violation) =>
+    violation.violatingResources.some((resource) =>
+      resource.constructPath?.includes('/Forwarding'),
+    ),
+  );
 }
 
 function roleLogicalId(value: unknown): string | undefined {
@@ -545,6 +557,71 @@ describe('WorkloadRegionAccountSetupStack', () => {
     expect(templateJson.Outputs).toHaveProperty('SharedAuroraSecretArn');
     expect(templateJson.Outputs).toHaveProperty('SharedAuroraDatabaseName');
     expect(snapshotSafeTemplate(templateJson)).toMatchSnapshot();
+  });
+
+  it('forwards CloudWatch ALARM events to the webhook with a bearer token reference', () => {
+    const stack = workloadRegionStack();
+    const template = Template.fromStack(stack);
+
+    template.hasResourceProperties('AWS::Events::Rule', {
+      Name: 'GrokBotAlarmStateChange',
+      EventPattern: {
+        source: ['aws.cloudwatch'],
+        'detail-type': ['CloudWatch Alarm State Change'],
+        detail: {
+          state: {
+            value: ['ALARM'],
+          },
+        },
+      },
+      Targets: [
+        Match.objectLike({
+          Arn: Match.anyValue(),
+          Input: Match.absent(),
+          DeadLetterConfig: {
+            Arn: Match.anyValue(),
+          },
+          RetryPolicy: {
+            MaximumRetryAttempts: 185,
+            MaximumEventAgeInSeconds: 86400,
+          },
+        }),
+      ],
+    });
+
+    template.hasResourceProperties('AWS::Events::ApiDestination', {
+      Name: 'GrokBotAlarmWebhook',
+      HttpMethod: 'POST',
+      InvocationEndpoint: WEBHOOK_URL_REFERENCE,
+      InvocationRateLimitPerSecond: 1,
+    });
+
+    template.hasResourceProperties('AWS::Events::Connection', {
+      Name: 'GrokBotAlarmWebhook',
+      AuthorizationType: 'API_KEY',
+      AuthParameters: {
+        ApiKeyAuthParameters: {
+          ApiKeyName: 'Authorization',
+          ApiKeyValue:
+            'Bearer {{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_TOKEN::}}',
+        },
+      },
+    });
+
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'GrokBotAlarmForwardingDlq',
+      SqsManagedSseEnabled: true,
+      MessageRetentionPeriod: 1209600,
+    });
+
+    const templateJson = template.toJSON();
+    const resourcesJson = JSON.stringify(templateJson.Resources);
+    expect(resourcesJson).toContain('aws:SecureTransport');
+    expect(resourcesJson).not.toContain('GROK_BOT_ALARM_WEBHOOK_TOKEN_VALUE');
+    expect(templateJson.Outputs).toHaveProperty('GrokBotAlarmRuleArn');
+    expect(templateJson.Outputs).toHaveProperty('GrokBotAlarmDlqArn');
+    expect(forwardingViolations(new AwsSolutionsChecks().validateScope(stack))).toEqual([]);
+    expect(forwardingViolations(new ServerlessChecks().validateScope(stack))).toEqual([]);
   });
 
   it('defers the account-level log retention policy until CloudFormation supports it', () => {

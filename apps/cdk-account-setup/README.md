@@ -86,10 +86,10 @@ commands in Usage below.
 
 ### Grok Bot alarm forwarding
 
-`GrokBotAlarmForwardingStack` deploys in `us-east-2`, the workload region.
-Workload stacks (`TanstackAwsStack-*`) are in that region. This repository
-does not define CloudWatch alarms yet. The rule matches every CloudWatch alarm
-in `us-east-2` that enters `ALARM`.
+`WorkloadRegionAccountSetupStack` forwards alarms in `us-east-2`, the workload
+region. Workload stacks (`TanstackAwsStack-*`) are in that region. This
+repository does not define CloudWatch alarms yet. The rule matches every
+CloudWatch alarm in `us-east-2` that enters `ALARM`.
 
 CloudWatch publishes alarm state changes on the event bus in the alarm's
 region. An alarm in `us-east-1` (for example a billing alarm) is not forwarded
@@ -107,7 +107,7 @@ CloudWatch alarm in us-east-2 enters ALARM
 
 The webhook URL and the bearer token are not in this repository. Both are keys
 in the `envs` secret in `us-east-2`. Varlock does not load either key.
-CloudFormation resolves both when `GrokBotAlarmForwardingStack` deploys, in
+CloudFormation resolves both when `WorkloadRegionAccountSetupStack` deploys, in
 `us-east-2`, the same region as the secret and the rule:
 
 | Key                            | How it is used                                                                         |
@@ -116,8 +116,8 @@ CloudFormation resolves both when `GrokBotAlarmForwardingStack` deploys, in
 | `GROK_BOT_ALARM_WEBHOOK_TOKEN` | Dynamic reference on the EventBridge connection. The header value is `Bearer <token>`. |
 
 Create both keys on the foundation stack's `envs` secret before deploying the
-alarm stack. `GrokBotAlarmForwardingStack` depends on `AccountFoundationStack`
-and deploys with the other account setup stacks.
+workload-region account setup stack. That stack depends on
+`AccountFoundationStack` and deploys with the other account setup stacks.
 
 ### Shared Aurora SSM Parameters
 
@@ -137,8 +137,8 @@ environments for Data API access.
 
 Account setup stacks deploy through the dedicated
 [Account Setup workflow](https://github.com/JohannesKonings/tanstack-aws/blob/main/.github/workflows/account-setup.yml).
-`AccountSetupStack`, `AccountFoundationStack`, `WorkloadRegionAccountSetupStack`,
-and `GrokBotAlarmForwardingStack` always deploy together. Do not deploy this
+`AccountSetupStack`, `AccountFoundationStack`, and
+`WorkloadRegionAccountSetupStack` always deploy together. Do not deploy this
 split until the key and the `envs` secret have been moved with a CloudFormation
 stack refactor. A normal deploy creates a second key and a second secret.
 
@@ -159,8 +159,8 @@ Required deployment order across the repository:
    creates `alias/account` and the `envs` secret
 3. Workload region account setup stack (`WorkloadRegionAccountSetupStack`,
    `us-east-2`), which encrypts Aurora storage and the credentials secret with
-   that key, and Grok Bot alarm forwarding (`GrokBotAlarmForwardingStack`,
-   `us-east-2`), which reads the webhook URL and token from that secret
+   that key, and forwards CloudWatch alarms using the webhook URL and token
+   from that secret
 4. Application workload stacks (`TanstackAwsStack-*`, automated through main
    application deploy workflows)
 
@@ -203,8 +203,9 @@ The secret value is a JSON object:
 Varlock reads `AWS_ACCOUNT_ID`, `CLOUDWATCH_OMNI_ADMIN_ROLE`, `API_CURSOR_SUB`,
 and `DB_FROM_SNAPSHOT_ARN`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
 `GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves those two keys when the
-alarm stack deploys. `DB_FROM_SNAPSHOT_ARN` is the Aurora cluster snapshot the
-workload-region cluster is created from. Set `CLOUDWATCH_OMNI_ADMIN_ROLE` to an
+workload-region account setup stack deploys. `DB_FROM_SNAPSHOT_ARN` is the
+Aurora cluster snapshot the workload-region cluster is created from. Set
+`CLOUDWATCH_OMNI_ADMIN_ROLE` to an
 IAM role ARN, or to an `AWSReservedSSO_` role name, to grant that role Space
 Admin on the Omni space in addition to the CloudFormation execution role that
 creates the space.
