@@ -5,15 +5,15 @@ import { snapshotSafeTemplate } from '../../../tooling/cdk-snapshot.ts';
 import { createAccountSetupApp } from './cdk-app.ts';
 import { GrokBotAlarmForwardingStack } from './grok-bot-alarm-forwarding-stack.ts';
 
-const WEBHOOK_URL = 'https://example.com/grok-bot-alarms';
+const WEBHOOK_URL_REFERENCE =
+  '{{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_URL::}}';
 
-function alarmStack(webhookUrl = WEBHOOK_URL): GrokBotAlarmForwardingStack {
+function alarmStack(): GrokBotAlarmForwardingStack {
   return new GrokBotAlarmForwardingStack(createAccountSetupApp(), 'GrokBotAlarmForwardingStack', {
     env: {
       account: '123456789012',
       region: 'us-east-2',
     },
-    grokBotAlarmWebhookUrl: webhookUrl,
   });
 }
 
@@ -51,7 +51,7 @@ describe('GrokBotAlarmForwardingStack', () => {
     template.hasResourceProperties('AWS::Events::ApiDestination', {
       Name: 'GrokBotAlarmWebhook',
       HttpMethod: 'POST',
-      InvocationEndpoint: WEBHOOK_URL,
+      InvocationEndpoint: WEBHOOK_URL_REFERENCE,
       InvocationRateLimitPerSecond: 1,
     });
 
@@ -80,12 +80,6 @@ describe('GrokBotAlarmForwardingStack', () => {
     expect(templateJson.Outputs).toHaveProperty('GrokBotAlarmRuleArn');
     expect(templateJson.Outputs).toHaveProperty('GrokBotAlarmDlqArn');
     expect(snapshotSafeTemplate(templateJson)).toMatchSnapshot();
-  });
-
-  it('rejects a webhook URL that is not https', () => {
-    expect(() => alarmStack('http://example.com/hook')).toThrow(
-      'GROK_BOT_ALARM_WEBHOOK_URL must be an https URL with no whitespace. Received "http://example.com/hook".',
-    );
   });
 
   it('passes cdk-nag', () => {

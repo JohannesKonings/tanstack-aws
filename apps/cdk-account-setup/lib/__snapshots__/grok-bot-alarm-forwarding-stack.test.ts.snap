@@ -158,7 +158,7 @@ exports[`GrokBotAlarmForwardingStack > forwards CloudWatch ALARM events to the w
         },
         "Description": "POST CloudWatch alarm events to the Grok Bot ops webhook.",
         "HttpMethod": "POST",
-        "InvocationEndpoint": "https://example.com/grok-bot-alarms",
+        "InvocationEndpoint": "{{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_URL::}}",
         "InvocationRateLimitPerSecond": 1,
         "Name": "GrokBotAlarmWebhook",
       },

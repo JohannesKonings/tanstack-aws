@@ -9,6 +9,7 @@ import {
   RESOURCE_SCOPE_TAG_KEY,
 } from '../../../lib/resource-tags.ts';
 import { GLOBAL_SERVICES_REGION, WORKLOAD_REGION } from '../../../lib/workload-region.ts';
+import { AccountFoundationStack } from '../lib/account-foundation-stack.ts';
 import { AccountSetupStack } from '../lib/account-setup-stack.ts';
 import { resolveAccountSetupEnv } from '../lib/app-config.ts';
 import { createAccountSetupApp } from '../lib/cdk-app.ts';
@@ -30,6 +31,13 @@ new AccountSetupStack(app, 'AccountSetupStack', {
   cursorOidcSubject: accountSetupEnv.API_CURSOR_SUB,
 });
 
+const accountFoundationStack = new AccountFoundationStack(app, 'AccountFoundationStack', {
+  env: {
+    account: accountSetupEnv.AWS_ACCOUNT_ID,
+    region: WORKLOAD_REGION,
+  },
+});
+
 const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
   app,
   'WorkloadRegionAccountSetupStack',
@@ -39,8 +47,11 @@ const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
       region: WORKLOAD_REGION,
     },
     cloudWatchOmniAdminRoleArn: accountSetupEnv.CLOUDWATCH_OMNI_ADMIN_ROLE_ARN,
+    encryptionKey: accountFoundationStack.key,
+    auroraSnapshotIdentifier: accountSetupEnv.DB_FROM_SNAPSHOT_ARN,
   },
 );
+workloadRegionAccountSetupStack.addDependency(accountFoundationStack);
 
 const grokBotAlarmForwardingStack = new GrokBotAlarmForwardingStack(
   app,
@@ -50,12 +61,11 @@ const grokBotAlarmForwardingStack = new GrokBotAlarmForwardingStack(
       account: accountSetupEnv.AWS_ACCOUNT_ID,
       region: WORKLOAD_REGION,
     },
-    grokBotAlarmWebhookUrl: accountSetupEnv.GROK_BOT_ALARM_WEBHOOK_URL,
   },
 );
-// The envs secret is created by the workload-region stack. The alarm stack
-// resolves that secret with a dynamic reference, which is not a CDK reference.
-grokBotAlarmForwardingStack.addDependency(workloadRegionAccountSetupStack);
+// The webhook URL and token are dynamic references to the envs secret. That
+// reference is not a CDK reference, so the dependency is declared here.
+grokBotAlarmForwardingStack.addDependency(accountFoundationStack);
 
 function loadRepoEnv(path: string): void {
   let contents: string;

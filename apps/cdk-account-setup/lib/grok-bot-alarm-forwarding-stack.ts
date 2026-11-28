@@ -1,21 +1,13 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
-import { exactHttpsWebhookUrl } from './app-config.ts';
 import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
-
-export interface GrokBotAlarmForwardingStackProps extends cdk.StackProps {
-  /** HTTPS endpoint from `GROK_BOT_ALARM_WEBHOOK_URL`. */
-  readonly grokBotAlarmWebhookUrl: string;
-}
 
 /** EventBridge alarm forwarding in the workload region (us-east-2). */
 export class GrokBotAlarmForwardingStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props: GrokBotAlarmForwardingStackProps) {
+  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    const forwarding = new GrokBotAlarmForwarding(this, 'Forwarding', {
-      webhookUrl: exactHttpsWebhookUrl(props.grokBotAlarmWebhookUrl),
-    });
+    const forwarding = new GrokBotAlarmForwarding(this, 'Forwarding');
 
     new cdk.CfnOutput(this, 'GrokBotAlarmRuleArn', {
       value: forwarding.rule.ruleArn,

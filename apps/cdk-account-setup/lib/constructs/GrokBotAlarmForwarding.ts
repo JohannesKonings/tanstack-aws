@@ -6,31 +6,30 @@ import { Construct } from 'constructs';
 import { ENVS_SECRET_NAME } from './EnvsSecret.ts';
 
 /** JSON key in the us-east-2 `envs` secret. CloudFormation resolves it in this stack's region. */
+export const GROK_BOT_ALARM_WEBHOOK_URL_KEY = 'GROK_BOT_ALARM_WEBHOOK_URL';
 export const GROK_BOT_ALARM_WEBHOOK_TOKEN_KEY = 'GROK_BOT_ALARM_WEBHOOK_TOKEN';
 
 const INVOCATION_RATE_PER_SECOND = 1;
 const RETRY_ATTEMPTS = 185;
 const MAX_EVENT_AGE = Duration.hours(24);
 
-type GrokBotAlarmForwardingProps = {
-  readonly webhookUrl: string;
-};
-
 /**
  * Forwards CloudWatch ALARM events in this region to the Grok Bot ops webhook.
- * The bearer token is a Secrets Manager dynamic reference, not a synth-time value.
+ * The webhook URL and the bearer token are Secrets Manager dynamic references
+ * on the `envs` secret. Neither value is read at synth time.
  */
 export class GrokBotAlarmForwarding extends Construct {
   public readonly rule: events.Rule;
   public readonly deadLetterQueue: Queue;
 
-  constructor(scope: Construct, id: string, props: GrokBotAlarmForwardingProps) {
+  constructor(scope: Construct, id: string) {
     super(scope, id);
 
     // A plain string so CloudFormation resolves the dynamic reference in place.
     // Fn::Join does not resolve secretsmanager references nested inside it.
+    const webhookUrl = envsSecretValue(GROK_BOT_ALARM_WEBHOOK_URL_KEY);
     const bearerToken = SecretValue.unsafePlainText(
-      `Bearer {{resolve:secretsmanager:${ENVS_SECRET_NAME}:SecretString:${GROK_BOT_ALARM_WEBHOOK_TOKEN_KEY}::}}`,
+      `Bearer ${envsSecretValue(GROK_BOT_ALARM_WEBHOOK_TOKEN_KEY)}`,
     );
 
     const connection = new events.Connection(this, 'Connection', {
@@ -44,7 +43,7 @@ export class GrokBotAlarmForwarding extends Construct {
       apiDestinationName: 'GrokBotAlarmWebhook',
       description: 'POST CloudWatch alarm events to the Grok Bot ops webhook.',
       connection,
-      endpoint: props.webhookUrl,
+      endpoint: webhookUrl,
       httpMethod: events.HttpMethod.POST,
       rateLimitPerSecond: INVOCATION_RATE_PER_SECOND,
     });
@@ -92,4 +91,8 @@ export class GrokBotAlarmForwarding extends Construct {
       },
     );
   }
+}
+
+function envsSecretValue(jsonKey: string): string {
+  return `{{resolve:secretsmanager:${ENVS_SECRET_NAME}:SecretString:${jsonKey}::}}`;
 }

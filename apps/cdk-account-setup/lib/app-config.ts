@@ -4,17 +4,15 @@ const AWS_ACCOUNT_ID_PATTERN = /^\d{12}$/;
 const AWS_REGION_PATTERN = /^[a-z]{2}(?:-[a-z]+)+-\d$/;
 const IAM_ROLE_ARN_PATTERN = /^arn:aws[a-zA-Z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$/;
 const SSO_ROLE_NAME_PATTERN = /^AWSReservedSSO_[\w+=,.@-]{1,64}$/;
+const DB_CLUSTER_SNAPSHOT_ARN_PATTERN =
+  /^arn:aws[a-zA-Z-]*:rds:[a-z0-9-]+:\d{12}:cluster-snapshot:\S+$/;
 
 function optionalEnvString(value: unknown): unknown {
   return value === undefined || value === null || value === '' ? undefined : value;
 }
 
 function requiredEnv(
-  name:
-    | 'AWS_ACCOUNT_ID'
-    | 'CLOUDWATCH_OMNI_ADMIN_ROLE'
-    | 'API_CURSOR_SUB'
-    | 'GROK_BOT_ALARM_WEBHOOK_URL',
+  name: 'AWS_ACCOUNT_ID' | 'CLOUDWATCH_OMNI_ADMIN_ROLE' | 'API_CURSOR_SUB' | 'DB_FROM_SNAPSHOT_ARN',
 ) {
   return z.preprocess(
     (value) => value ?? '',
@@ -51,13 +49,14 @@ export const accountSetupEnvSchema = z
         }
       }),
     ),
-    GROK_BOT_ALARM_WEBHOOK_URL: requiredEnv('GROK_BOT_ALARM_WEBHOOK_URL').pipe(
-      z.string().superRefine((value, ctx) => {
-        const message = httpsWebhookUrlError(value);
-        if (message) {
-          ctx.addIssue({ code: 'custom', message });
-        }
-      }),
+    DB_FROM_SNAPSHOT_ARN: requiredEnv('DB_FROM_SNAPSHOT_ARN').pipe(
+      z
+        .string()
+        .regex(
+          DB_CLUSTER_SNAPSHOT_ARN_PATTERN,
+          'DB_FROM_SNAPSHOT_ARN must be an RDS cluster snapshot ARN',
+        )
+        .describe('Aurora cluster snapshot ARN encrypted with the account key.'),
     ),
   })
   .transform((env, ctx) => {
@@ -80,7 +79,7 @@ export const accountSetupEnvSchema = z
       AWS_REGION: env.AWS_REGION,
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: adminRoleArn,
       API_CURSOR_SUB: env.API_CURSOR_SUB,
-      GROK_BOT_ALARM_WEBHOOK_URL: env.GROK_BOT_ALARM_WEBHOOK_URL,
+      DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
     };
   });
 
@@ -128,7 +127,6 @@ export type CursorOidcConfig = {
 };
 
 const EXACT_OIDC_SUBJECT_PATTERN = /^[^\s*?]+$/;
-const HTTPS_URL_PATTERN = /^https:\/\/\S+$/;
 
 export function exactCursorOidcSubject(subject: string): string {
   const message = oidcSubjectError(subject);
@@ -145,20 +143,6 @@ function oidcSubjectError(subject: string): string | undefined {
   return undefined;
 }
 
-export function exactHttpsWebhookUrl(value: string): string {
-  const message = httpsWebhookUrlError(value);
-  if (message) {
-    throw new Error(message);
-  }
-  return value;
-}
-
-function httpsWebhookUrlError(value: string): string | undefined {
-  if (!HTTPS_URL_PATTERN.test(value)) {
-    return `GROK_BOT_ALARM_WEBHOOK_URL must be an https URL with no whitespace. Received ${JSON.stringify(value)}.`;
-  }
-  return undefined;
-}
 type AccountSetupEnvFallbackSource =
   | 'CDK_DEFAULT_ACCOUNT'
   | 'CDK_DEFAULT_REGION'
@@ -178,7 +162,7 @@ export function resolveAccountSetupEnv(
     AWS_REGION: env.AWS_REGION ?? env.CDK_DEFAULT_REGION ?? env.AWS_DEFAULT_REGION ?? undefined,
     CLOUDWATCH_OMNI_ADMIN_ROLE: env.CLOUDWATCH_OMNI_ADMIN_ROLE,
     API_CURSOR_SUB: env.API_CURSOR_SUB,
-    GROK_BOT_ALARM_WEBHOOK_URL: env.GROK_BOT_ALARM_WEBHOOK_URL,
+    DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
   };
 
   const parsedEnv = accountSetupEnvSchema.safeParse(envWithFallbacks);

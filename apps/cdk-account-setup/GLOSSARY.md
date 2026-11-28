@@ -20,8 +20,12 @@ _Avoid_: Ops bot role, assistant role, Grok deploy role
 The EventBridge rule in the workload region that posts CloudWatch ALARM events to the ops assistant webhook.
 _Avoid_: Alarm webhook, notification lambda
 
+**Account foundation stack**:
+The workload-region stack (`AccountFoundationStack`) that owns the account KMS key (`alias/account`) and the `envs` secret. It deploys on its own, before the workload-region account setup stack and the Grok Bot alarm forwarding stack.
+_Avoid_: Secrets stack, key stack
+
 **Workload region account setup stack**:
-The workload-region account setup stack (`WorkloadRegionAccountSetupStack`) deployed in `us-east-2` for shared Aurora, SSM connection metadata, the account-level log retention policy in that region, CloudWatch Omni, and agent spaces.
+The workload-region account setup stack (`WorkloadRegionAccountSetupStack`) deployed in `us-east-2` for shared Aurora, SSM connection metadata, the account-level log retention policy in that region, CloudWatch Omni, and agent spaces. Aurora storage and credentials use the account foundation stack's key.
 _Avoid_: Regional stack, Aurora stack
 
 ## Observability
