@@ -155,6 +155,7 @@ export default defineWorkspaceConfig({
       'apps/webapp-admin/src/routeTree.gen.ts',
       '.agents/skills/diagram-design/**',
       'docs/diagrams/**',
+      'docs/posters/**',
     ],
     singleQuote: true,
     experimentalSortImports: {
