@@ -6,27 +6,27 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 
 ## Files
 
-| File | Role |
-| --- | --- |
-| `poster.css` | Shared look: canvas, type, glowing cards, cloud/region/lambda/browser frames, edges, badges, How it works, IaC bar. |
-| `posterlib.py` | Icon data-URIs, cards, orthogonal SVG edges, numbered badges, legend, HTML shell. |
-| `build-runtime.py` | Runtime poster layout + content (from CDK). |
-| `build-db.py` | TanStack DB + DynamoDB implementation layout + content (from app code). |
-| `icons/` | Only the official SVGs these two posters use, from [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package `Icon-package_07312026` (31 Jul 2026). Do not restyle the icons. |
-| `*.html` | Generated. Links `poster.css`. Icons are inlined as data URIs. |
-| `*.png` | Generated screenshot, 2448×2621. |
-| `render.sh` | Rebuild HTML and PNG. |
+| File               | Role                                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `poster.css`       | Shared look: canvas, type, glowing cards, cloud/region/lambda/browser frames, edges, badges, How it works, IaC bar.                                                                              |
+| `posterlib.ts`     | Icon data-URIs, cards, orthogonal SVG edges, numbered badges, legend, HTML shell.                                                                                                                |
+| `build-runtime.ts` | Runtime poster layout + content (from CDK).                                                                                                                                                      |
+| `build-db.ts`      | TanStack DB + DynamoDB implementation layout + content (from app code).                                                                                                                          |
+| `icons/`           | Only the official SVGs these two posters use, from [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package `Icon-package_07312026` (31 Jul 2026). Do not restyle the icons. |
+| `*.html`           | Generated. Links `poster.css`. Icons are inlined as data URIs.                                                                                                                                   |
+| `*.png`            | Generated screenshot, 2448×2621.                                                                                                                                                                 |
+| `render.sh`        | Rebuild HTML and PNG.                                                                                                                                                                            |
 
 ## Make another poster
 
-1. Copy `build-runtime.py` or `build-db.py`.
-2. Set `nodes`: `(id, x, y, icon_filename_or_None, title, subtitle, border_color, kind)`.
+1. Copy `build-runtime.ts` or `build-db.ts`.
+2. Set `nodes`: `[id, x, y, icon filename or null, title, subtitle, border color, kind]`.
    - `kind`: `aws` (official 64px service icon), `actor` (user resource icon), `code` (no AWS icon, colored dot).
-   - Optional 9th value `True` adds a `×2` chip.
-3. Set `C` (step id → color), `edges` as `(step, [(x,y), ...], (badge_x, badge_y), arrow_end, arrow_start)`. Coordinates are CSS pixels on the 1360×1456 canvas. Cards are 210×92 (`actor` 190×92).
+   - Optional 9th value `true` adds a `×2` chip.
+3. Set `colors` (step id → color), `edges` as `[step, [[x, y], ...], [badgeX, badgeY], arrowEnd, arrowStart]`. Coordinates are CSS pixels on the 1360×1456 canvas. Cards are 210×92 (`actor` 190×92).
 4. Set group layout in the `layout` CSS string (`.cloud`, `.region`, and so on). Those rules only set position/size; the look stays in `poster.css`.
 5. Write the `legend` in step order. Keep claims tied to the current code/CDK.
-6. Run `python3 build-<name>.py`, then the Chrome screenshot in `render.sh`.
+6. From this directory run `vpx ./build-<name>.ts`, then the Chrome screenshot in `render.sh`.
 7. Visually check that edges do not run through cards.
 
 ## Render
@@ -35,7 +35,7 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 ./render.sh
 ```
 
-Headless Chrome, `--force-device-scale-factor=1.8 --window-size=1360,1456`. Fonts: Inter, Figtree, DM Sans.
+`render.sh` runs the TypeScript builders with `vpx` (this repo's TypeScript runner; no extra package), then headless Chrome, `--force-device-scale-factor=1.8 --window-size=1360,1456`. Fonts: Inter, Figtree, DM Sans.
 
 ## Caveats already known
 
