@@ -14,12 +14,17 @@ const ensureAssetDir = (relativePath: string): void => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+let workloadTemplate: unknown;
+
 const synthesizeWorkloadStack = (): unknown => {
+  if (workloadTemplate !== undefined) {
+    return workloadTemplate;
+  }
   for (const assetPath of [
     '.output/server',
     '.output/public',
-    'apps/webapp-admin/.output/server',
-    'apps/webapp-admin/.output/public',
+    'apps/webapp-admin/dist/server',
+    'apps/webapp-admin/dist/client',
   ]) {
     ensureAssetDir(assetPath);
   }
@@ -29,7 +34,50 @@ const synthesizeWorkloadStack = (): unknown => {
     appStage: 'feature-checkout',
     env: { account: '123456789012', region: 'us-east-2' },
   });
-  return app.synth().getStackByName(stack.stackName).template;
+  workloadTemplate = app.synth().getStackByName(stack.stackName).template;
+  return workloadTemplate;
+};
+
+const webFunctionName = (template: unknown): string => {
+  if (!isRecord(template) || !isRecord(template.Resources)) {
+    throw new Error('Synthesized template has no Resources');
+  }
+
+  for (const resource of Object.values(template.Resources)) {
+    if (!isRecord(resource) || resource.Type !== 'AWS::Lambda::WebFunction') {
+      continue;
+    }
+    if (!isRecord(resource.Properties) || typeof resource.Properties.FunctionName !== 'string') {
+      throw new Error('Web function is missing FunctionName');
+    }
+    return resource.Properties.FunctionName;
+  }
+
+  throw new Error('Synthesized template has no web function');
+};
+
+const environmentVariables = (
+  resource: Record<string, unknown>,
+): Record<string, unknown> | undefined => {
+  if (!isRecord(resource.Properties)) {
+    return undefined;
+  }
+
+  if (resource.Type === 'AWS::Lambda::Function') {
+    const environment = resource.Properties.Environment;
+    if (isRecord(environment) && isRecord(environment.Variables)) {
+      return environment.Variables;
+    }
+  }
+
+  if (resource.Type === 'AWS::Lambda::WebFunctionRevision') {
+    const serviceConfig = resource.Properties.ServiceConfig;
+    if (isRecord(serviceConfig) && isRecord(serviceConfig.EnvironmentVariables)) {
+      return serviceConfig.EnvironmentVariables;
+    }
+  }
+
+  return undefined;
 };
 
 const auroraEnvironments = (template: unknown): Record<string, unknown>[] => {
@@ -39,21 +87,14 @@ const auroraEnvironments = (template: unknown): Record<string, unknown>[] => {
 
   const environments: Record<string, unknown>[] = [];
   for (const resource of Object.values(template.Resources)) {
-    if (
-      !isRecord(resource) ||
-      resource.Type !== 'AWS::Lambda::Function' ||
-      !isRecord(resource.Properties)
-    ) {
+    if (!isRecord(resource)) {
       continue;
     }
-    const environment = resource.Properties.Environment;
-    if (!isRecord(environment) || !isRecord(environment.Variables)) {
+    const variables = environmentVariables(resource);
+    if (!variables || !('AURORA_CLUSTER_ARN' in variables)) {
       continue;
     }
-    if (!('AURORA_CLUSTER_ARN' in environment.Variables)) {
-      continue;
-    }
-    environments.push(environment.Variables);
+    environments.push(variables);
   }
   return environments;
 };
@@ -83,5 +124,11 @@ describe('Workload stack stage database', () => {
     }
     expect(outputValue(template, 'AuroraDatabaseName')).toBe('feature_checkout');
     expect(outputValue(template, 'AuroraSchema')).toBe('default');
+  }, 180_000);
+
+  it('names the web function with the stage, like the event function stack prefix', () => {
+    expect(webFunctionName(synthesizeWorkloadStack())).toBe(
+      'TanstackAwsStack-feature-checkout-webapp-admin',
+    );
   }, 180_000);
 });

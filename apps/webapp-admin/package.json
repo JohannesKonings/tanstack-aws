@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "vp dev --port 3001",
-    "serve": "node .output/server/index.mjs",
+    "serve": "node dist/server/server.js",
     "test": "vp test"
   },
   "dependencies": {
@@ -19,13 +19,12 @@
     "@tanstack/react-router-ssr-query": "^1.167.3",
     "@tanstack/react-start": "^1.169.7",
     "drizzle-orm": "1.0.0-rc.5-5935859",
-    "nitro": "3.0.261103-rc",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@rolldown/plugin-babel": "^0.3.1",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tanstack-aws/cdk-vite-plugin": "workspace:*",
     "@vitejs/plugin-react": "^6.3.0",
     "babel-plugin-react-compiler": "^1.0.0",

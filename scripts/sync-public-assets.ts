@@ -9,7 +9,7 @@
  *
  * Usage:
  *   node scripts/sync-public-assets.ts
- *   node scripts/sync-public-assets.ts apps/webapp-admin/.output/public/assets
+ *   node scripts/sync-public-assets.ts apps/webapp-admin/dist/client/assets
  */
 
 import fs from 'node:fs';

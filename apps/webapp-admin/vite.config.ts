@@ -5,7 +5,6 @@ import tailwindcss from '@tailwindcss/vite';
 import { cdkDevServer } from '@tanstack-aws/cdk-vite-plugin';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite-plus';
 import { webappServerOutputs } from '../../apps/cdk-app/lib/webapp-server-environment.ts';
 import { WORKLOAD_REGION } from '../../lib/workload-region.ts';
@@ -26,10 +25,6 @@ export default defineConfig({
     ? []
     : [
         cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
-        nitro({
-          awsLambda: { streaming: true },
-          preset: 'aws-lambda',
-        }),
         tailwindcss(),
         tanstackStart({
           importProtection: {

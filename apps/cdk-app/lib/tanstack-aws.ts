@@ -35,6 +35,7 @@ export class TanstackAwsStack extends cdk.Stack {
       sharedData,
       serverAssetPath: '.output/server',
       publicAssetPath: '.output/public',
+      webappFunctionType: 'event-function',
     });
 
     new WorkloadFrontend(this, 'WebappAdmin', {
@@ -42,12 +43,13 @@ export class TanstackAwsStack extends cdk.Stack {
       appStage: props.appStage,
       environment,
       sharedData,
-      serverAssetPath: 'apps/webapp-admin/.output/server',
-      publicAssetPath: 'apps/webapp-admin/.output/public',
+      serverAssetPath: 'apps/webapp-admin/dist/server',
+      publicAssetPath: 'apps/webapp-admin/dist/client',
       customHostname: 'admin.tanstack-aws-examples.com',
       // A pricing-plan WebACL can belong to only one distribution. The public
       // webapp owns it, so admin stays without a WebACL.
       attachProtectedWebAcl: false,
+      webappFunctionType: 'web-function',
     });
 
     for (const output of webappServerStackOutputs(environment)) {

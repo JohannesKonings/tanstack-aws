@@ -48,4 +48,4 @@ jobs:
           if-no-files-found: error
 
       - name: Build application
-        run: vpr build && vp run webapp-admin:build
+        run: vpr webapp:build && vp run webapp-admin:build

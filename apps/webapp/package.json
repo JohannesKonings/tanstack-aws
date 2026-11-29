@@ -60,12 +60,12 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@rolldown/plugin-babel": "^0.3.1",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tanstack-aws/cdk-vite-plugin": "workspace:*",
     "@tanstack/devtools-event-client": "0.5.1",
     "@tanstack/devtools-vite": "0.8.7",
     "@tanstack/react-ai-devtools": "^1.0.1",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
