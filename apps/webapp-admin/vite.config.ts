@@ -21,6 +21,9 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/.git/**', '.output/**', '.nitro/**', '.tanstack/**'],
   },
+  ssr: {
+    noExternal: true,
+  },
   plugins: isVitest
     ? []
     : [
@@ -31,6 +34,7 @@ export default defineConfig({
             behavior: 'error',
           },
         }),
+
         viteReact(),
         babel({
           presets: [reactCompilerPreset()],

@@ -19,4 +19,4 @@ jobs:
       - run: vp install --frozen-lockfile
       - run: vp check
       - run: vp run -r test
-      - run: vp run -r build
+      - run: vpr webapp:build && vp run webapp-admin:build
