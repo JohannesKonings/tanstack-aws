@@ -39,20 +39,64 @@ const resourceKeys = (template: unknown): string[] => {
   return Object.keys(resources);
 };
 
-const synthesizeSharedData = (app: App): string[] => {
-  const stack = new Stack(app, 'TanstackAwsStack-main', {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const dropDatabaseOnDelete = (template: unknown): string => {
+  if (!isRecord(template) || !isRecord(template.Resources)) {
+    throw new Error('Synthesized template has no Resources');
+  }
+
+  for (const resource of Object.values(template.Resources)) {
+    if (!isRecord(resource) || resource.Type !== 'AWS::CloudFormation::CustomResource') {
+      continue;
+    }
+    if (!isRecord(resource.Properties)) {
+      continue;
+    }
+    const drop = resource.Properties.dropDatabaseOnDelete;
+    if (typeof drop === 'string') {
+      return drop;
+    }
+  }
+
+  throw new Error('Stage database lifecycle custom resource is missing dropDatabaseOnDelete');
+};
+
+const synthesizeSharedData = (app: App, appStage: string, stackId?: string): unknown => {
+  const stack = new Stack(app, stackId ?? `TanstackAwsStack-${appStage}`, {
     env: { account: '123456789012', region: 'us-east-2' },
   });
-  new SharedWorkloadData(stack, 'SharedWorkloadData', { appStage: 'dev' });
-  return resourceKeys(app.synth().getStackByName(stack.stackName).template);
+  new SharedWorkloadData(stack, 'SharedWorkloadData', { appStage });
+  return app.synth().getStackByName(stack.stackName).template;
 };
 
 describe('SharedWorkloadData', () => {
   it('keeps the Webapp logical IDs and replaces the stage database lifecycle ids', () => {
-    const resources = synthesizeSharedData(createCdkApp());
+    const template = synthesizeSharedData(createCdkApp(), 'dev', 'TanstackAwsStack-main');
 
-    expect(resources.toSorted()).toEqual(
+    expect(resourceKeys(template).toSorted()).toEqual(
       [...pinnedLogicalIds, ...stageDatabaseLifecycleLogicalIds].toSorted(),
     );
   }, 120_000);
+
+  it('drops the stage database only for ephemeral stages', () => {
+    const app = createCdkApp();
+    const stages = ['feature-checkout', 'dev', 'test', 'main', 'prod'] as const;
+    for (const appStage of stages) {
+      const stack = new Stack(app, `TanstackAwsStack-${appStage}`, {
+        env: { account: '123456789012', region: 'us-east-2' },
+      });
+      new SharedWorkloadData(stack, 'SharedWorkloadData', { appStage });
+    }
+    const assembly = app.synth();
+    const dropFor = (appStage: (typeof stages)[number]): string =>
+      dropDatabaseOnDelete(assembly.getStackByName(`TanstackAwsStack-${appStage}`).template);
+
+    expect(dropFor('feature-checkout')).toBe('true');
+    expect(dropFor('dev')).toBe('true');
+    expect(dropFor('test')).toBe('false');
+    expect(dropFor('main')).toBe('false');
+    expect(dropFor('prod')).toBe('false');
+  }, 240_000);
 });

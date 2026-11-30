@@ -125,6 +125,10 @@ describe('Lambda reserved concurrency', () => {
       reservedConcurrentExecutions: [10, 100, 100],
       total: 210,
     });
+    expect(synthesizeReservations('test')).toEqual({
+      reservedConcurrentExecutions: [10, 100, 100],
+      total: 210,
+    });
   }, 180_000);
 
   it('keeps main at the permanent reservations and treats the dev fallback as ephemeral', () => {

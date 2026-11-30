@@ -18,6 +18,7 @@ import { ARecord, HostedZone, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets';
 import type { Bucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { PRODUCTION_STAGE, usesCloudFrontFreePlan } from '../../../../lib/stage-name.ts';
 import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 
 // const cspAllowedSources = [
@@ -64,8 +65,8 @@ export class WebappDistribution extends Construct {
     } = props;
 
     const baseDomain = 'tanstack-aws-examples.com';
-    const isProd = appStage === 'prod';
-    const hasCloudFrontFreePlane = appStage === 'prod' || appStage === 'main';
+    const isProd = appStage === PRODUCTION_STAGE;
+    const hasCloudFrontFreePlane = usesCloudFrontFreePlan(appStage);
     const distributionDomainName = customHostname ?? baseDomain;
 
     // Set up domain configuration for prod stage.

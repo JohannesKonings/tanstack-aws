@@ -23,6 +23,13 @@ describe('workload stack', () => {
     });
   });
 
+  it('does not select the permanent test stage when the branch is named test', () => {
+    expect(resolveWorkloadStack({ branch: 'test' })).toEqual({
+      stackName: 'TanstackAwsStack-feature-test',
+      stageName: 'feature-test',
+    });
+  });
+
   it('lets APP_STAGE override the branch', () => {
     expect(resolveWorkloadStack({ appStage: 'feature/checkout', branch: 'main' })).toEqual({
       stackName: 'TanstackAwsStack-feature-checkout',
@@ -34,6 +41,13 @@ describe('workload stack', () => {
     expect(resolveWorkloadStack({ appStage: 'prod', branch: 'feature/checkout' })).toEqual({
       stackName: 'TanstackAwsStack-prod',
       stageName: 'prod',
+    });
+  });
+
+  it('selects the permanent test stage only when APP_STAGE is test', () => {
+    expect(resolveWorkloadStack({ appStage: 'test', branch: 'feature/checkout' })).toEqual({
+      stackName: 'TanstackAwsStack-test',
+      stageName: 'test',
     });
   });
 

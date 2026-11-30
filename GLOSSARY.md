@@ -66,12 +66,20 @@ _Avoid_: shared Lambda, path-prefix routing on one distribution, monolith fronte
 One CDK deploy per stage that provisions all workload webapps. Each webapp gets its own **Workload frontend**; **Shared workload data** is provisioned once at stack level.
 _Avoid_: monolith deploy, shared Lambda, single distribution for all apps
 
+**Stage**:
+The environment a workload deploy targets. Branch-derived stages are one per feature branch. `test`, `main`, and `prod` are the named stages. `dev` is the fallback name when no branch and no `APP_STAGE` is set. The stage drives the stack name, the domain prefix, and the account data.
+_Avoid_: environment, lifecycle
+
+**Lifecycle**:
+Whether a **stage** is permanent or ephemeral. Known stages set it in `STAGE_CONFIG`. Branch stages and the `dev` fallback are ephemeral. Lifecycle drives reserved concurrency, removal policy, and whether deleting the stack drops the **stage database**.
+_Avoid_: stage name, environment type
+
 **Workload stack**:
 Per-stage application infrastructure (for example `TanstackAwsStack-main`) deployed by the main application CI/CD pipelines.
 _Avoid_: App stack, environment stack, service stack
 
 **CloudFront Free plan limit**:
-`main` and `prod` distributions stay on CloudFront's Free pricing plan. That plan allows at most five additional cache behaviors beyond the default SSR behavior. Public static files live under `/assets/*` (one behavior); root files like `manifest.json` and `robots.txt` use SSR routes.
+`main` and `prod` distributions stay on CloudFront's Free pricing plan. That plan allows at most five additional cache behaviors beyond the default SSR behavior. Public static files live under `/assets/*` (one behavior); root files like `manifest.json` and `robots.txt` use SSR routes. This follows the stage, not the lifecycle: `test` is permanent and is not on the Free plan.
 _Avoid_: extra cache behaviors per static prefix, root-level public paths outside `/assets/`
 
 ## CI/CD

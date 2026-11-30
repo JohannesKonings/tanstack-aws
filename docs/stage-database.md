@@ -1,6 +1,6 @@
 # Stage database lifecycle and migrations
 
-Each workload stage has its own **stage database** on the shared Aurora cluster. `main` and `prod` are permanent stages. Every other stage is ephemeral. The database name comes from the stage: `main`, `prod`, or `feature_checkout`.
+Each workload stage has its own **stage database** on the shared Aurora cluster. Whether a delete drops that database follows the stage lifecycle, not the stage name. Permanent stages (`main`, `test`, and `prod`) keep theirs. Branch stages and the `dev` fallback are ephemeral and drop theirs. The database name comes from the stage: `main`, `prod`, or `feature_checkout`. The figure shows `main`, `prod`, and one feature stage; `test` follows the same keep-on-delete rule as `main` and `prod`.
 
 Person tables live in schema `default` inside that database. The schema is never named after the stage, so the `main` stage database and schema `default` are different identifiers.
 
@@ -50,15 +50,15 @@ sequenceDiagram
   Handler->>Stage: Apply pending migration.sql
   Stack->>Handler: Delete ephemeral stage
   Handler->>Maint: DROP DATABASE
-  Stack->>Handler: Delete main or prod
+  Stack->>Handler: Delete permanent stage
   Note over Handler, Stage: Stage database stays
 ```
 
-| Custom resource event    | What the lifecycle does                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Create or Update         | `CREATE DATABASE` on the maintenance database, then apply pending migrations to the stage database. An existing stage database is left in place. |
-| Delete, ephemeral stage  | `DROP DATABASE` for that stage database.                                                                                                         |
-| Delete, `main` or `prod` | Leave the stage database in place.                                                                                                               |
+| Custom resource event   | What the lifecycle does                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Create or Update        | `CREATE DATABASE` on the maintenance database, then apply pending migrations to the stage database. An existing stage database is left in place. |
+| Delete, ephemeral stage | `DROP DATABASE` for that stage database.                                                                                                         |
+| Delete, permanent stage | Leave the stage database in place. `main`, `test`, and `prod` are permanent.                                                                     |
 
 `migrationsHash` is a hash of every `migration.sql` in `packages/aurora/migrations`. A new or edited migration changes the custom resource, so the next deploy runs the handler again. Snapshot-only edits do not.
 
