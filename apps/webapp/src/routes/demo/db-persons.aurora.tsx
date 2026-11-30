@@ -11,14 +11,11 @@ import { CreatePersonModal } from '#apps/webapp/components/persons/CreatePersonM
 import { Button } from '#apps/webapp/components/ui/button';
 
 export const Route = createFileRoute('/demo/db-persons/aurora')({
-  loader: ({ context }) =>
-    context.queryClient.prefetchQuery(auroraPersonListQuery(() => getAuroraPersonList())),
   component: AuroraPersonsPage,
 });
 
 function AuroraPersonsPage() {
-  const { ready } = useAuroraReadiness();
-  const databaseWaking = !ready;
+  const { waking: databaseWaking } = useAuroraReadiness();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const getPersons = useServerFn(getAuroraPersonList);
   const createPerson = useCreateAuroraPerson();
@@ -32,7 +29,7 @@ function AuroraPersonsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Aurora persons</h1>
           <p className="mt-1 text-text-secondary">Manage persons stored in the stage database</p>
         </div>
-        {persons ? (
+        {persons || databaseWaking ? (
           <div className="flex flex-col items-end gap-1">
             {databaseWaking ? (
               <p className="text-sm text-text-secondary" role="status">
@@ -41,7 +38,7 @@ function AuroraPersonsPage() {
             ) : null}
             <Button
               variant="secondary"
-              disabled={databaseWaking}
+              disabled={databaseWaking || !persons}
               onClick={() => setShowCreateModal(true)}
             >
               Create Person

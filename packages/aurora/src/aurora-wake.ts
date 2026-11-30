@@ -7,7 +7,7 @@ export const AURORA_AWAKE_SESSION_KEY = 'tanstack-aws.aurora-awake';
 
 const INITIAL_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 8_000;
-const TOAST_AFTER_MS = 300;
+export const AURORA_WAKE_TOAST_AFTER_MS = 2_000;
 
 export type AuroraWakeRetryOptions = {
   budgetMs?: number;
@@ -51,6 +51,7 @@ export const retryWhileDatabaseResumes = async <T>(
       if (!isDatabaseResumingError(error)) {
         throw error;
       }
+      noteDatabaseResuming();
       if (!announced) {
         announced = true;
         options.onWaking?.();
@@ -82,8 +83,48 @@ export const attachResumeRetry = <T extends SendClient>(
   return client;
 };
 
+const resumeScopes: { resumed: boolean }[] = [];
+
+/** Marks the active server call when the Data API rejects a statement before it runs. */
+export const noteDatabaseResuming = (): void => {
+  const scope = resumeScopes.at(-1);
+  if (scope) {
+    scope.resumed = true;
+  }
+};
+
+/** Runs one server call so its Data API retries can report whether Aurora resumed. */
+export const withAuroraResumeScope = async <T>(
+  operation: () => Promise<T>,
+): Promise<{ result: T; resumed: boolean }> => {
+  const scope = { resumed: false };
+  resumeScopes.push(scope);
+  try {
+    const result = await operation();
+    return { result, resumed: scope.resumed };
+  } finally {
+    resumeScopes.pop();
+  }
+};
+
+export const readAuroraResumed = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'resumed' in value && value.resumed === true;
+
+type WakeState = {
+  inFlight: number;
+  resumeSeen: boolean;
+  slow: boolean;
+};
+
+const wakeState: WakeState = { inFlight: 0, resumeSeen: false, slow: false };
+
+/** Toast and disabled saves: a real resume, or a call that is still in flight after 2 seconds. */
+export const isAuroraWakeVisible = (state: WakeState = wakeState): boolean =>
+  state.inFlight > 0 && (state.resumeSeen || state.slow);
+
+export const auroraWakeVisible = (): boolean => isAuroraWakeVisible();
+
 const listeners = new Set<() => void>();
-let slowCalls = 0;
 
 const emitWait = () => {
   for (const listener of listeners) {
@@ -98,9 +139,14 @@ export const subscribeAuroraWait = (listener: () => void): (() => void) => {
   };
 };
 
-export const auroraWaitCount = (): number => slowCalls;
+const resetWakeState = (): void => {
+  if (wakeState.inFlight === 0) {
+    wakeState.resumeSeen = false;
+    wakeState.slow = false;
+  }
+};
 
-/** Shows the waking toast while a browser call is still in flight after a short delay. */
+/** Tracks a browser call. A warm call under 2 seconds does not show the toast. */
 export const watchAuroraRequest = <T>(
   work: Promise<T>,
   options: {
@@ -112,22 +158,34 @@ export const watchAuroraRequest = <T>(
   if (typeof window === 'undefined' && !options.schedule) {
     return work;
   }
+  wakeState.inFlight += 1;
+  emitWait();
   const schedule =
     options.schedule ?? ((callback, delayMs) => window.setTimeout(callback, delayMs));
   const clear = options.clear ?? ((id) => window.clearTimeout(id));
-  let marked = false;
   const timer = schedule(() => {
-    marked = true;
-    slowCalls += 1;
+    wakeState.slow = true;
     emitWait();
-  }, options.delayMs ?? TOAST_AFTER_MS);
-  return work.finally(() => {
-    clear(timer);
-    if (marked) {
-      slowCalls -= 1;
+  }, options.delayMs ?? AURORA_WAKE_TOAST_AFTER_MS);
+  return work
+    .then(
+      (result) => {
+        if (readAuroraResumed(result)) {
+          wakeState.resumeSeen = true;
+          emitWait();
+        }
+        return result;
+      },
+      (error: unknown) => {
+        throw error;
+      },
+    )
+    .finally(() => {
+      clear(timer);
+      wakeState.inFlight -= 1;
+      resetWakeState();
       emitWait();
-    }
-  });
+    });
 };
 
 const awakeListeners = new Set<() => void>();
@@ -172,6 +230,9 @@ export const beginAuroraPing = (storage: AuroraSession): boolean => {
 export const releaseAuroraPing = (): void => {
   pingStarted.current = false;
 };
+
+/** Aurora page queries run in the browser so SSR can paint the shell first. */
+export const auroraQueryEnabled = (isServer: boolean): boolean => !isServer;
 
 export const auroraWriteControl = (
   ready: boolean,

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   attachResumeRetry,
   AURORA_AWAKE_SESSION_KEY,
+  auroraQueryEnabled,
   type AuroraSession,
-  auroraWaitCount,
+  auroraWakeVisible,
   auroraWriteControl,
   beginAuroraPing,
   readAuroraAwake,
@@ -12,8 +13,9 @@ import {
   rememberAuroraAwake,
   retryWhileDatabaseResumes,
   watchAuroraRequest,
+  withAuroraResumeScope,
 } from './aurora-wake.ts';
-import { pingStageDatabase } from './ping-stage-database.ts';
+import { pingStageDatabase, probeStageDatabase } from './ping-stage-database.ts';
 
 const resumeError = () => new DatabaseResumingException({ $metadata: {}, message: 'paused' });
 
@@ -133,31 +135,97 @@ describe('stage database ping', () => {
     expect(beginAuroraPing(storage)).toBe(false);
     releaseAuroraPing();
   });
-});
 
-describe('waking toast signal', () => {
-  it('marks a call as waiting after the delay and clears it when the call finishes', async () => {
-    let scheduled: (() => void) | undefined;
-    let resolveWork: (() => void) | undefined;
-    const work = new Promise<void>((resolve) => {
-      resolveWork = resolve;
-    });
-
-    const tracked = watchAuroraRequest(work, {
-      clear: () => {},
-      delayMs: 300,
-      schedule: (callback) => {
-        scheduled = callback;
-        return 1;
+  it('returns the resume flag after one rejected SELECT 1', async () => {
+    let calls = 0;
+    const result = await probeStageDatabase(env, {
+      async send() {
+        calls += 1;
+        throw resumeError();
       },
     });
 
-    expect(auroraWaitCount()).toBe(0);
-    scheduled?.();
-    expect(auroraWaitCount()).toBe(1);
+    expect(result).toEqual({ resumed: true });
+    expect(calls).toBe(1);
+  });
+});
+
+describe('waking toast signal', () => {
+  const manualSchedule = () => {
+    let scheduled: (() => void) | undefined;
+    return {
+      clear: () => {},
+      delayMs: 2_000,
+      fire: () => scheduled?.(),
+      schedule: (callback: () => void, delayMs: number) => {
+        expect(delayMs).toBe(2_000);
+        scheduled = callback;
+        return 1;
+      },
+    };
+  };
+
+  it('does not show the toast for a warm call that finishes before 2 seconds', async () => {
+    const timing = manualSchedule();
+    await watchAuroraRequest(Promise.resolve({ resumed: false }), timing);
+    expect(auroraWakeVisible()).toBe(false);
+  });
+
+  it('shows the toast after 2 seconds in flight and hides it when the call finishes', async () => {
+    const timing = manualSchedule();
+    let resolveWork: (() => void) | undefined;
+    const tracked = watchAuroraRequest(
+      new Promise<void>((resolve) => {
+        resolveWork = resolve;
+      }),
+      timing,
+    );
+
+    expect(auroraWakeVisible()).toBe(false);
+    timing.fire();
+    expect(auroraWakeVisible()).toBe(true);
     resolveWork?.();
     await tracked;
-    expect(auroraWaitCount()).toBe(0);
+    expect(auroraWakeVisible()).toBe(false);
+  });
+
+  it('shows the toast when a call reports a resume while another call is still in flight', async () => {
+    const timing = manualSchedule();
+    let resolveSlow: ((value: { resumed: boolean }) => void) | undefined;
+    const slow = watchAuroraRequest(
+      new Promise<{ resumed: boolean }>((resolve) => {
+        resolveSlow = resolve;
+      }),
+      timing,
+    );
+    await watchAuroraRequest(Promise.resolve({ resumed: true }), timing);
+
+    expect(auroraWakeVisible()).toBe(true);
+    resolveSlow?.({ resumed: false });
+    await slow;
+    expect(auroraWakeVisible()).toBe(false);
+  });
+});
+
+describe('resume scope', () => {
+  it('records DatabaseResumingException for the server call that hit it', async () => {
+    const { resumed } = await withAuroraResumeScope(() =>
+      retryWhileDatabaseResumes(
+        async () => {
+          throw resumeError();
+        },
+        { budgetMs: 0, sleep: async () => {} },
+      ).catch(() => 'rejected'),
+    );
+
+    expect(resumed).toBe(true);
+  });
+});
+
+describe('aurora page queries', () => {
+  it('stays disabled on the server so the shell does not wait for Aurora', () => {
+    expect(auroraQueryEnabled(true)).toBe(false);
+    expect(auroraQueryEnabled(false)).toBe(true);
   });
 });
 

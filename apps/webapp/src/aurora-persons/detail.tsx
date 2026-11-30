@@ -64,8 +64,7 @@ export function AuroraPersonDetail({
   employments: AuroraEmploymentRow[];
   onClose: () => void;
 }) {
-  const { ready } = useAuroraReadiness();
-  const databaseWaking = !ready;
+  const { waking: databaseWaking } = useAuroraReadiness();
   const {
     updatePerson,
     deletePerson,
