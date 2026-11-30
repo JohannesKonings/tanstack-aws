@@ -57,7 +57,6 @@
   "devDependencies": {
     "@jaykingson/vite-plus-base": "0.0.10",
     "@phosphor-icons/react": "^2.1.10",
-    "@rolldown/plugin-babel": "^0.3.1",
     "@tanstack/intent": "0.5.6",
     "@tanstack/react-router": "^1.170.46",
     "@types/aws-lambda": "^8.10.164",
@@ -66,7 +65,6 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "ajv": "^8.20.0",
-    "babel-plugin-react-compiler": "^1.0.0",
     "dependency-cruiser": "^18.9.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.0.1",
