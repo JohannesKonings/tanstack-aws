@@ -7,6 +7,7 @@ interface ContactFormModalProps {
   contact?: ContactInfo;
   onSave: (contact: Omit<ContactInfo, 'id'>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
 export const ContactFormModal = ({
@@ -14,6 +15,7 @@ export const ContactFormModal = ({
   contact,
   onSave,
   onCancel,
+  databaseWaking,
 }: ContactFormModalProps) => {
   let title = 'Add Contact';
   if (contact) {
@@ -41,7 +43,12 @@ export const ContactFormModal = ({
       <DialogContent size="sm">
         <DialogHeader title={title} />
         <DialogBody>
-          <ContactForm contact={contact} onSave={handleSave} onCancel={onCancel} />
+          <ContactForm
+            contact={contact}
+            onSave={handleSave}
+            onCancel={onCancel}
+            databaseWaking={databaseWaking}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

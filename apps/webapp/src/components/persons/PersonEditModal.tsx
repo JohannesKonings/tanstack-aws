@@ -6,9 +6,15 @@ interface PersonEditModalProps {
   person: PersonFormPerson;
   onSave: (updates: Partial<Person>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
-export const PersonEditModal = ({ person, onSave, onCancel }: PersonEditModalProps) => (
+export const PersonEditModal = ({
+  person,
+  onSave,
+  onCancel,
+  databaseWaking,
+}: PersonEditModalProps) => (
   <Dialog
     open
     onOpenChange={(open) => {
@@ -20,7 +26,13 @@ export const PersonEditModal = ({ person, onSave, onCancel }: PersonEditModalPro
     <DialogContent size="sm">
       <DialogHeader title="Edit Person" />
       <DialogBody>
-        <PersonForm person={person} onSave={onSave} onCancel={onCancel} isLoading={false} />
+        <PersonForm
+          person={person}
+          onSave={onSave}
+          onCancel={onCancel}
+          isLoading={false}
+          databaseWaking={databaseWaking}
+        />
       </DialogBody>
     </DialogContent>
   </Dialog>

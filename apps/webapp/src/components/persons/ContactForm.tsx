@@ -2,6 +2,7 @@
 // oxlint-disable no-ternary
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
+import { DatabaseWakeSubmit } from '#apps/webapp/aurora-persons/save-button.tsx';
 import { Button } from '#apps/webapp/components/ui/button';
 import { SelectDropdown } from '#apps/webapp/components/ui/dropdown';
 import { Input } from '#apps/webapp/components/ui/input';
@@ -44,9 +45,16 @@ interface ContactFormProps {
   onSave: (values: ContactFormValues) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  databaseWaking?: boolean;
 }
 
-export const ContactForm = ({ contact, onSave, onCancel, isLoading }: ContactFormProps) => {
+export const ContactForm = ({
+  contact,
+  onSave,
+  onCancel,
+  isLoading,
+  databaseWaking,
+}: ContactFormProps) => {
   const formApi = useForm({
     defaultValues: {
       type: (() => {
@@ -151,9 +159,9 @@ export const ContactForm = ({ contact, onSave, onCancel, isLoading }: ContactFor
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={isLoading}>
+        <DatabaseWakeSubmit loading={isLoading} waking={databaseWaking}>
           Save
-        </Button>
+        </DatabaseWakeSubmit>
       </div>
     </form>
   );

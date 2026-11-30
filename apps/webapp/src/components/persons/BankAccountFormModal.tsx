@@ -7,6 +7,7 @@ interface BankAccountFormModalProps {
   account?: BankAccount;
   onSave: (account: Omit<BankAccount, 'id'>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
 export const BankAccountFormModal = ({
@@ -14,6 +15,7 @@ export const BankAccountFormModal = ({
   account,
   onSave,
   onCancel,
+  databaseWaking,
 }: BankAccountFormModalProps) => {
   let title = 'Add Bank Account';
   if (account) {
@@ -43,7 +45,12 @@ export const BankAccountFormModal = ({
       <DialogContent size="sm">
         <DialogHeader title={title} />
         <DialogBody>
-          <BankAccountForm account={account} onSave={handleSave} onCancel={onCancel} />
+          <BankAccountForm
+            account={account}
+            onSave={handleSave}
+            onCancel={onCancel}
+            databaseWaking={databaseWaking}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form';
 // oxlint-disable no-magic-numbers
 // oxlint-disable no-ternary
 import { z } from 'zod';
+import { DatabaseWakeSubmit } from '#apps/webapp/aurora-persons/save-button.tsx';
 import { Button } from '#apps/webapp/components/ui/button';
 import { SelectDropdown } from '#apps/webapp/components/ui/dropdown';
 import { Input } from '#apps/webapp/components/ui/input';
@@ -31,9 +32,16 @@ interface AddressFormProps {
   onSave: (values: AddressFormValues) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  databaseWaking?: boolean;
 }
 
-export const AddressForm = ({ address, onSave, onCancel, isLoading }: AddressFormProps) => {
+export const AddressForm = ({
+  address,
+  onSave,
+  onCancel,
+  isLoading,
+  databaseWaking,
+}: AddressFormProps) => {
   const formApi = useForm({
     defaultValues: {
       type: address?.type ?? 'home',
@@ -229,9 +237,9 @@ export const AddressForm = ({ address, onSave, onCancel, isLoading }: AddressFor
             submitLabel = 'Saving...';
           }
           return (
-            <Button type="submit" disabled={isLoading}>
+            <DatabaseWakeSubmit loading={isLoading} waking={databaseWaking}>
               {submitLabel}
-            </Button>
+            </DatabaseWakeSubmit>
           );
         })()}
         {onCancel && (

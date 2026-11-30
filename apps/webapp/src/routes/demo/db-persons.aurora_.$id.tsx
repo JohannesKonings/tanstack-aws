@@ -1,12 +1,9 @@
-import { AuroraWakeToast, useAuroraWakeRetry } from '@tanstack-aws/aurora/wake';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
 import { AuroraPersonDetail } from '#apps/webapp/aurora-persons/detail.tsx';
 import {
   auroraPersonDetailQuery,
-  auroraPersonDetailQueryKey,
   getAuroraPersonDetail,
 } from '#apps/webapp/aurora-persons/server.ts';
 import { Button } from '#apps/webapp/components/ui/button';
@@ -22,21 +19,12 @@ export const Route = createFileRoute('/demo/db-persons/aurora_/$id')({
 });
 
 function AuroraPersonPage() {
-  const queryClient = useQueryClient();
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const getPerson = useServerFn(getAuroraPersonDetail);
-  const readPerson = () => getPerson({ data: { personId: id } });
-  const personQuery = useQuery(auroraPersonDetailQuery(id, readPerson));
-  const [wakeTimedOut, setWakeTimedOut] = useState(false);
-  const wake = useAuroraWakeRetry(personQuery.data?.status, readPerson, (result) => {
-    if (result.status === 'waking') {
-      setWakeTimedOut(true);
-      return;
-    }
-    setWakeTimedOut(false);
-    queryClient.setQueryData(auroraPersonDetailQueryKey(id), result);
-  });
+  const personQuery = useQuery(
+    auroraPersonDetailQuery(id, () => getPerson({ data: { personId: id } })),
+  );
   const leave = () => {
     void navigate({ to: '/demo/db-persons/aurora' });
   };
@@ -49,13 +37,7 @@ function AuroraPersonPage() {
         </Button>
       </div>
 
-      <AuroraWakeToast open={wake.waking && !wakeTimedOut} />
       {personQuery.isPending ? <p className="text-text-secondary">Loading person…</p> : null}
-      {wakeTimedOut ? (
-        <p className="text-ds-terracotta-400" role="alert">
-          The database is still waking up. Try again in a moment.
-        </p>
-      ) : null}
       {personQuery.isError ? (
         <p className="text-ds-terracotta-400" role="alert">
           Aurora person could not be loaded.

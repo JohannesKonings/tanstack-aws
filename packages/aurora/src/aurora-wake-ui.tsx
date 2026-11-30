@@ -1,43 +1,106 @@
-import { useEffect, useRef } from 'react';
-import { AURORA_WAKE_MESSAGE, untilAuroraReady } from './aurora-wake.ts';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  AURORA_WAKE_TOAST,
+  type AuroraSession,
+  auroraWaitCount,
+  beginAuroraPing,
+  readAuroraAwake,
+  releaseAuroraPing,
+  rememberAuroraAwake,
+  subscribeAuroraAwake,
+  subscribeAuroraWait,
+  watchAuroraRequest,
+} from './aurora-wake.ts';
 
-type AuroraRead = { status: string };
+export type AuroraReadiness = {
+  ready: boolean;
+  waking: boolean;
+};
+
+const ReadinessContext = createContext<AuroraReadiness>({ ready: true, waking: false });
+
+const browserSession = (): AuroraSession => window.sessionStorage;
+
+const useAuroraRemembered = (): boolean =>
+  useSyncExternalStore(
+    subscribeAuroraAwake,
+    () => readAuroraAwake(browserSession()),
+    () => false,
+  );
+
+const useAuroraWaiting = (): boolean =>
+  useSyncExternalStore(
+    subscribeAuroraWait,
+    () => auroraWaitCount() > 0,
+    () => false,
+  );
 
 /**
- * Continues a server-function read that already returned `waking`.
- * The first Data API call stays on the server so SSR does not sit through the resume.
- * This effect runs in the browser, where the toast is already on screen.
+ * Pings Aurora once per tab after mount, outside the SSR path.
+ * The toast appears only after the ping or a later Data API call stays in flight.
  */
-export const useAuroraWakeRetry = <T extends AuroraRead>(
-  status: string | undefined,
-  read: () => Promise<T>,
-  onSettled: (result: T) => void,
-): { waking: boolean } => {
-  const readRef = useRef(read);
-  const settledRef = useRef(onSettled);
+export const AuroraWakeProvider = ({
+  children,
+  ping,
+}: {
+  children: React.ReactNode;
+  ping: () => Promise<void>;
+}) => {
+  const remembered = useAuroraRemembered();
+  const waiting = useAuroraWaiting();
+  const [gaveUp, setGaveUp] = useState(false);
+  const pingRef = useRef(ping);
 
   useEffect(() => {
-    readRef.current = read;
-    settledRef.current = onSettled;
-  }, [onSettled, read]);
+    pingRef.current = ping;
+  }, [ping]);
 
   useEffect(() => {
-    if (status !== 'waking') {
+    if (remembered || typeof window === 'undefined') {
       return;
     }
-    let cancelled = false;
-    void untilAuroraReady(() => readRef.current()).then((result) => {
-      if (!cancelled) {
-        settledRef.current(result);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [status]);
+    const storage = browserSession();
+    if (!beginAuroraPing(storage)) {
+      return;
+    }
+    void watchAuroraRequest(
+      pingRef.current().then(
+        () => {
+          rememberAuroraAwake(storage);
+        },
+        () => {
+          releaseAuroraPing();
+          setGaveUp(true);
+        },
+      ),
+    );
+  }, [remembered]);
 
-  return { waking: status === 'waking' };
+  const readiness = useMemo(
+    () => ({
+      ready: remembered || gaveUp,
+      waking: waiting,
+    }),
+    [gaveUp, remembered, waiting],
+  );
+
+  return (
+    <ReadinessContext.Provider value={readiness}>
+      {children}
+      <AuroraWakeToast open={waiting} />
+    </ReadinessContext.Provider>
+  );
 };
+
+export const useAuroraReadiness = (): AuroraReadiness => useContext(ReadinessContext);
 
 export const AuroraWakeToast = ({ open }: { open: boolean }) => {
   if (!open) {
@@ -62,7 +125,7 @@ export const AuroraWakeToast = ({ open }: { open: boolean }) => {
         zIndex: 40,
       }}
     >
-      {AURORA_WAKE_MESSAGE}
+      {AURORA_WAKE_TOAST}
     </div>
   );
 };

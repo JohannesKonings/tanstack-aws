@@ -9,6 +9,8 @@ import {
   UserIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { AURORA_WRITE_WAITING } from '@tanstack-aws/aurora/aurora-wake';
+import { useAuroraReadiness } from '@tanstack-aws/aurora/wake';
 import { type ReactNode, useState } from 'react';
 import { useAuroraPersonDetailMutations } from '#apps/webapp/aurora-persons/mutations.ts';
 import type {
@@ -62,6 +64,8 @@ export function AuroraPersonDetail({
   employments: AuroraEmploymentRow[];
   onClose: () => void;
 }) {
+  const { ready } = useAuroraReadiness();
+  const databaseWaking = !ready;
   const {
     updatePerson,
     deletePerson,
@@ -130,8 +134,9 @@ export function AuroraPersonDetail({
               variant="icon"
               color="gray"
               size="icon-md"
+              disabled={databaseWaking}
               onClick={() => setEditingPerson(true)}
-              title="Edit person"
+              title={databaseWaking ? AURORA_WRITE_WAITING : 'Edit person'}
             >
               <PencilSimpleIcon className="h-5 w-5" />
             </Button>
@@ -139,8 +144,9 @@ export function AuroraPersonDetail({
               variant="icon"
               color="red"
               size="icon-md"
+              disabled={databaseWaking}
               onClick={handleDeletePerson}
-              title="Delete person"
+              title={databaseWaking ? AURORA_WRITE_WAITING : 'Delete person'}
             >
               <TrashIcon className="h-5 w-5" />
             </Button>
@@ -157,6 +163,11 @@ export function AuroraPersonDetail({
         </div>
 
         <div className="p-4 overflow-y-auto flex-1">
+          {databaseWaking ? (
+            <p className="mb-3 text-sm text-text-secondary" role="status">
+              {AURORA_WRITE_WAITING}
+            </p>
+          ) : null}
           {saveFailed ? (
             <p className="mb-3 text-ds-terracotta-400" role="alert">
               Aurora persons could not be saved.
@@ -183,7 +194,11 @@ export function AuroraPersonDetail({
             </TabsList>
 
             <TabsPanel value="addresses">
-              <DetailSection title="Addresses" onAdd={() => setAddingAddress(true)}>
+              <DetailSection
+                title="Addresses"
+                addDisabled={databaseWaking}
+                onAdd={() => setAddingAddress(true)}
+              >
                 {addresses.length === 0 ? (
                   <p className="text-sm text-text-muted italic">No addresses</p>
                 ) : (
@@ -200,7 +215,11 @@ export function AuroraPersonDetail({
             </TabsPanel>
 
             <TabsPanel value="contacts">
-              <DetailSection title="Contact Info" onAdd={() => setAddingContact(true)}>
+              <DetailSection
+                title="Contact Info"
+                addDisabled={databaseWaking}
+                onAdd={() => setAddingContact(true)}
+              >
                 {contacts.length === 0 ? (
                   <p className="text-sm text-text-muted italic">No contacts</p>
                 ) : (
@@ -217,7 +236,11 @@ export function AuroraPersonDetail({
             </TabsPanel>
 
             <TabsPanel value="employment">
-              <DetailSection title="Employment" onAdd={() => setAddingEmployment(true)}>
+              <DetailSection
+                title="Employment"
+                addDisabled={databaseWaking}
+                onAdd={() => setAddingEmployment(true)}
+              >
                 {employments.length === 0 ? (
                   <p className="text-sm text-text-muted italic">No employment records</p>
                 ) : (
@@ -234,7 +257,11 @@ export function AuroraPersonDetail({
             </TabsPanel>
 
             <TabsPanel value="banking">
-              <DetailSection title="Bank Accounts" onAdd={() => setAddingBankAccount(true)}>
+              <DetailSection
+                title="Bank Accounts"
+                addDisabled={databaseWaking}
+                onAdd={() => setAddingBankAccount(true)}
+              >
                 {bankAccounts.length === 0 ? (
                   <p className="text-sm text-text-muted italic">No bank accounts</p>
                 ) : (
@@ -255,6 +282,7 @@ export function AuroraPersonDetail({
 
       {editingPerson ? (
         <PersonEditModal
+          databaseWaking={databaseWaking}
           person={{
             firstName: person.firstName,
             lastName: person.lastName,
@@ -282,6 +310,7 @@ export function AuroraPersonDetail({
 
       {addingAddress ? (
         <AddressFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           onSave={(address) => {
             createAddress.mutate(address, { onSuccess: () => setAddingAddress(false) });
@@ -292,6 +321,7 @@ export function AuroraPersonDetail({
 
       {editingAddress ? (
         <AddressFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           address={editingAddress}
           onSave={(address) => {
@@ -306,6 +336,7 @@ export function AuroraPersonDetail({
 
       {addingContact ? (
         <ContactFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           onSave={(contact) => {
             createContact.mutate(contact, { onSuccess: () => setAddingContact(false) });
@@ -316,6 +347,7 @@ export function AuroraPersonDetail({
 
       {editingContact ? (
         <ContactFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           contact={editingContact}
           onSave={(contact) => {
@@ -330,6 +362,7 @@ export function AuroraPersonDetail({
 
       {addingBankAccount ? (
         <BankAccountFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           onSave={(account) => {
             createBankAccount.mutate(account, { onSuccess: () => setAddingBankAccount(false) });
@@ -340,6 +373,7 @@ export function AuroraPersonDetail({
 
       {editingBankAccount ? (
         <BankAccountFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           account={editingBankAccount}
           onSave={(account) => {
@@ -354,6 +388,7 @@ export function AuroraPersonDetail({
 
       {addingEmployment ? (
         <EmploymentFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           onSave={(employment) => {
             createEmployment.mutate(employment, { onSuccess: () => setAddingEmployment(false) });
@@ -364,6 +399,7 @@ export function AuroraPersonDetail({
 
       {editingEmployment ? (
         <EmploymentFormModal
+          databaseWaking={databaseWaking}
           personId={person.id}
           employment={editingEmployment}
           onSave={(employment) => {
@@ -383,17 +419,25 @@ function DetailSection({
   title,
   children,
   onAdd,
+  addDisabled,
 }: {
   title: string;
   children: ReactNode;
   onAdd?: () => void;
+  addDisabled?: boolean;
 }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="font-medium text-text-primary">{title}</h3>
         {onAdd ? (
-          <Button variant="ghost" size="sm" onClick={onAdd} title={`Add ${title.toLowerCase()}`}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={addDisabled}
+            onClick={onAdd}
+            title={addDisabled ? AURORA_WRITE_WAITING : `Add ${title.toLowerCase()}`}
+          >
             <PlusIcon className="h-4 w-4" />
             Add
           </Button>

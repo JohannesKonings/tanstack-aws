@@ -1,3 +1,4 @@
+import { AuroraWakeProvider } from '@tanstack-aws/aurora/wake';
 import { AiDevtoolsPanel } from '@tanstack/react-ai-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 // oxlint-disable func-style
@@ -5,7 +6,9 @@ import type { QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
 import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
+import { useServerFn } from '@tanstack/react-start';
 import type { TRPCOptionsProxy } from '@trpc/tanstack-react-query';
+import { pingAurora } from '#apps/webapp/aurora-persons/ping.ts';
 import type { TRPCRouter } from '#apps/webapp/integrations/trpc/router';
 import Header from '../components/Header';
 import StoreDevtools from '../lib/demo-store-devtools';
@@ -184,14 +187,17 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const ping = useServerFn(pingAurora);
   return (
     <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        <Header />
-        {children}
+        <AuroraWakeProvider ping={() => ping()}>
+          <Header />
+          {children}
+        </AuroraWakeProvider>
         <TanStackDevtools
           config={{
             position: 'bottom-right',

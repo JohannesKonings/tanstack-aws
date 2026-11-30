@@ -2,6 +2,7 @@
 // oxlint-disable no-ternary
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
+import { DatabaseWakeSubmit } from '#apps/webapp/aurora-persons/save-button.tsx';
 import { Button } from '#apps/webapp/components/ui/button';
 import { SelectDropdown } from '#apps/webapp/components/ui/dropdown';
 import { Input } from '#apps/webapp/components/ui/input';
@@ -30,9 +31,16 @@ interface PersonFormProps {
   onSave: (values: PersonFormValues) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  databaseWaking?: boolean;
 }
 
-export const PersonForm = ({ person, onSave, onCancel, isLoading }: PersonFormProps) => {
+export const PersonForm = ({
+  person,
+  onSave,
+  onCancel,
+  isLoading,
+  databaseWaking,
+}: PersonFormProps) => {
   const formApi = useForm({
     defaultValues: {
       firstName: person?.firstName ?? '',
@@ -157,7 +165,7 @@ export const PersonForm = ({ person, onSave, onCancel, isLoading }: PersonFormPr
       </FormField>
 
       <div className="flex gap-2">
-        <Button type="submit" disabled={isLoading}>
+        <DatabaseWakeSubmit loading={isLoading} waking={databaseWaking}>
           {(() => {
             if (isLoading) {
               return 'Saving...';
@@ -167,7 +175,7 @@ export const PersonForm = ({ person, onSave, onCancel, isLoading }: PersonFormPr
             }
             return 'Create Person';
           })()}
-        </Button>
+        </DatabaseWakeSubmit>
         {onCancel && (
           <Button type="button" onClick={onCancel} variant="secondary">
             Cancel
