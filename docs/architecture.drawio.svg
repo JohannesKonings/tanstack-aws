@@ -1,20 +1,46 @@
-<svg host="65bd71144e" xmlns="http://www.w3.org/2000/svg" style="background: transparent; background-color: transparent;" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="587px" height="361px" viewBox="-0.5 -0.5 587 361" content="&lt;mxfile&gt;&lt;diagram id=&quot;lNhh-l-i5ObKRY2_V4IW&quot; name=&quot;Page-1&quot;&gt;7VhRb5swEP41ea0whIY+JjTZJnXatD7ssXLAAW8GI2OadL9+Z2wCxiRr1azatLVpA+c73/nz3X2GWRAXh3cCV/lHnhI28730MAtuZ76PPDSHLyV50pJwEWlBJmhqlHrBPf1BOksjbWhKaktRcs4krWxhwsuSJNKSYSH43lbbcWZ7rXBGHMF9gpkr/UpTmWtpFHq9/D2hWd55Rp4ZKXCnbAR1jlO+H4iC9SyIBedSXxWHmDAFXoeLttucGD0GJkgpn2Xga4tHzBqzOBOYfOpWK3hTpkQZoFmw2udUkvsKJ2p0D/sLslwWzAyb6YiQ5HAyJnRcKaQI4QWR4glUOgOTHU/2pu97pMPoWsvyAcrBtVHEZnez48w9AHBhMJjG4xlwkBRywdxyIXOe8RKzdS914VAm58EAD7wRidEyAEgsMmK0omnIBGFY0kd79tcAEPypACxeCYAx/cwp+O1z7ebGSjY/WthT6BCM1QjGYxjPQnb+a2Tr70QmKsc9QK5SPtsowhV8ILlj/ReCaqwkV344IZySLVwhctXgC015QBMe0JQH5HhAjodj1LZwSrYI3YjH1mjCGo2s4ROseCMZLUl8pASF8Y6XMuaMixb/AH43avNWO8rYQB7F880Gdn5VS8G/k8HIrv2BkRTXedsj1bSq/VGgizu8Jewzr6mkvISxLZeSFwOFJaOZGpBctVFs7hIoDSLsOlKRGiKEnm3uTeYol7iu9LJ29KDiWAGzVGqwOGSKhK/wvp5fCaKr7EOi4lnBrb6ytRLGm3QnuCrQizT0rjN3Hd13W3p3Ahh29E72mn62cKruDhfbFIPsK9nC/01TJu32+NdMrTelj3CZqctPy1gllO99WH5UYTQQrNECtwPF/4X8lxTy+nahzmL/SiEzneoXKeK5NyriyH+zIo6cIl7WNYGaOlt3L0oUQC2lpB8reUnc/FkslwhdO/ljlP+41Gk7DxHrR6IbEDqVTtsmAeQe9lTmD3z7DWapL5M1foRUTQ/yJpzo/eHvSZubl51lzS6++vDaPbAMT6/zNzq+d77PnjJNBuBEqux9gye6cMz/kZMDc8/NgUs80CHkAAK8j6tKzZsWtHTgmaRrh6rHNO1QtE3PDvWNac+hPJt8HX4ek7jD9PZhwOHjMWk7zH6Wbk90y0HWTCXVr/oXMJjE4EuYOcbtS+swhquabo9WgiSNqKGIvpBaT+6danOZ4E3Vhj/Flu3oA04S3rQnX+eMEN9CTs5HrGCWfr6bM7JrZwQ8aJndtXe3wQQfHV1YXHKJM3hgv1XpHketEpx6q9K9EXhBEcJt/wZLPyn37wGD9U8=&lt;/diagram&gt;&lt;/mxfile&gt;">
+<svg host="65bd71144e" xmlns="http://www.w3.org/2000/svg" style="background: transparent; background-color: transparent;" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" width="587px" height="361px" viewBox="-0.5 -0.5 587 361" content="&lt;mxfile&gt;&lt;diagram id=&quot;lNhh-l-i5ObKRY2_V4IW&quot; name=&quot;Page-1&quot;&gt;7VlRb5swEP41ea0whEAfE5pskzqpWh72WDnggFcHI2OaZL9+ZzAJxiRr1azt1Lapgj/f2efz3XfGHXnRZvdF4CL7zhPCRq6T7Ebezch1kYPG8KWQfYP4QdgAqaCJFjoCS/qbtJoarWhCSkNQcs4kLUww5nlOYmlgWAi+NcXWnJmzFjglFrCMMbPRnzSRWYOGvnPEvxKaZu3MyNE9G9wKa6DMcMK3Hcibj7xIcC6bp80uIkw5r/VLo7c40XswTJBcPknBbTQeMav04rRhct+uVvAqT4hSQCNvts2oJMsCx6p3C/sLWCY3THfr4YiQZHfSJnRYKYQI4RsixR5EWgUdHXtz07dHT/vhpMGyjpe9iRbEenfTw8hHB8CD9sGwPyaWOwrBd3vLJ+UDkbGyxoE1F5zmsp7Un8EHzIiaPx9EI4Vcuf4AOIQFNohsMfhCQzP0wSEssEFki6lWa7UJDmGBb1vc10YD2qinDR9vxivJaE6iQ/IqH695LiPOuKj978HvQu3gbE0Z6+DzAPnBDPBSCv5AOj3r+gd6ElxmdTSrYVWgUkjsW7wi7I6XVFKeQ9+KS8k3HYEpo6nqkFwFPNatGEKaCDMDlKWasiC7dFtHjpoSl0WzrDXdKTtmwAGF6tzsUkWXV3hbjq8EKXklYvItVvbMoNk8mVK4oPcplmSL95fJPTd0zOQLXSv7WrLuJl+LvST3nkBFJAEe1k0uZMZTnmM2P6I2FSmV886AGWpXN5AmH4lFSrRUOOwyQRiW9NEc/SUO8N6rAyYvdIBWvVM82eH562sj1twwMIdoTNBaPTcezHiSZ8d/9+wno79PRg+j8WKx+DCMHjNeJWvBVYJe5DA16RG6ax+n/hWh+8/js5znFyGwiU1gwSsxeGCteLn8MXInTO1mQh/hMVWPSyJgV0FyUeWxCtCyFYIZOnKfLPWfsNT8JlAveR+FpRjerBJ8GYYaO2935AytfJ2WJYGcOpt3zwoU8FpCybFPs1wvfoLpFKGJFT9a+N2FTs08RMwfSUNA6FQ4raoYPHe/pTK756tfMEp5qRcVdOUbceMPFDb/34TN9dsUtvYmpFvZxq9U2dq5zx6hdQTgWKrofYWrIr9/uAmtGBg7dgxc4qYIIZs7fi4BmMYxr/QbS9c7g9XaqtT9Km1VaLM6W5WvX/WsimfWXqs892u4VejNs4BVjvs12yrsZ6vtCbLsBM1QTP2NvqCASQxzCT1Gn70aGcZwUdLVQUuQuBIl5NAPUjaDO6dYLhW8Kmrzh4pl3XuPdVgMHBGiGwjJca8o6KWfJ3NG1vWI4A+ap7d168YbKEeHKYxScon3C8+8rW1ftY0MHLqtbW87npGD0DzejDe3AMf/L3jzPw==&lt;/diagram&gt;&lt;/mxfile&gt;">
     <defs/>
     <g>
         <g>
             <rect x="0" y="0" width="586" height="360" rx="54" ry="54" fill="#ffffff" stroke="#000000" pointer-events="all" style="fill: light-dark(#ffffff, var(--ge-dark-color, #121212)); stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
         </g>
         <g>
+            <path d="M 266 172 L 344 172 L 344 250 L 266 250 Z" fill="#e7157b" stroke="none" pointer-events="all" style="fill: light-dark(rgb(231, 21, 123), rgb(255, 129, 217));"/>
+            <path d="M 298.39 228.43 L 301.66 228.43 L 301.66 226.19 L 298.39 226.19 Z M 303.89 228.43 L 307.23 228.43 L 307.23 226.19 L 303.89 226.19 Z M 290.53 182.78 L 276.05 189.97 L 276.05 234.62 L 290.53 239.52 Z M 292.75 196.99 L 292.75 226.19 L 296.09 226.19 L 296.09 228.43 L 292.75 228.43 L 292.75 241.08 C 292.75 241.44 292.58 241.78 292.29 241.99 C 292.1 242.13 291.87 242.2 291.64 242.2 C 291.52 242.2 291.4 242.18 291.29 242.14 L 274.59 236.5 C 274.13 236.34 273.83 235.91 273.83 235.43 L 273.83 189.27 C 273.83 188.84 274.07 188.45 274.45 188.26 L 291.15 179.97 C 291.49 179.8 291.9 179.82 292.23 180.03 C 292.55 180.23 292.75 180.59 292.75 180.98 L 292.75 194.75 L 296.09 194.75 L 296.09 196.99 Z M 309.45 228.43 L 312.79 228.43 L 312.79 226.19 L 309.45 226.19 Z M 309.53 196.99 L 312.79 196.99 L 312.79 194.75 L 309.53 194.75 Z M 303.96 196.99 L 307.23 196.99 L 307.23 194.75 L 303.96 194.75 Z M 298.39 196.99 L 301.66 196.99 L 301.66 194.75 L 298.39 194.75 Z M 333.95 189.97 L 319.47 182.78 L 319.47 239.52 L 333.95 234.62 Z M 336.17 235.43 C 336.17 235.91 335.87 236.34 335.41 236.5 L 318.71 242.14 C 318.6 242.18 318.48 242.2 318.36 242.2 C 318.13 242.2 317.9 242.13 317.71 241.99 C 317.42 241.78 317.25 241.44 317.25 241.08 L 317.25 228.43 L 315.09 228.43 L 315.09 226.19 L 317.25 226.19 L 317.25 196.99 L 315.09 196.99 L 315.09 194.75 L 317.25 194.75 L 317.25 180.98 C 317.25 180.59 317.45 180.23 317.77 180.03 C 318.1 179.82 318.51 179.8 318.85 179.97 L 335.55 188.26 C 335.93 188.45 336.17 188.84 336.17 189.27 Z M 308.27 204.13 L 306.19 203.33 L 300.62 217.92 L 302.7 218.73 Z M 315.81 211.26 C 316.24 210.82 316.24 210.11 315.81 209.67 L 311.35 205.18 L 309.78 206.77 L 313.45 210.47 L 309.78 214.16 L 311.35 215.75 Z M 298.65 215.75 L 294.19 211.26 C 293.76 210.82 293.76 210.11 294.19 209.67 L 298.65 205.18 L 300.22 206.77 L 296.55 210.47 L 300.22 214.16 Z" fill="#ffffff" stroke="none" pointer-events="all" style="fill: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));"/>
+        </g>
+        <g>
+            <g transform="translate(-0.5 -0.5)">
+                <switch>
+                    <foreignObject style="overflow: visible; text-align: left;" pointer-events="none" width="100%" height="100%" requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility">
+                        <div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe center; width: 1px; height: 1px; padding-top: 257px; margin-left: 305px;">
+                            <div style="box-sizing: border-box; font-size: 0; text-align: center; color: #232F3E; ">
+                                <div style="display: inline-block; font-size: 12px; font-family: &quot;Helvetica&quot;; color: light-dark(#232F3E, #bdc7d4); line-height: 1.2; pointer-events: all; white-space: nowrap; ">
+                                    proxy
+                                </div>
+                            </div>
+                        </div>
+                    </foreignObject>
+                    <text x="305" y="269" fill="#232F3E" font-family="&quot;Helvetica&quot;" font-size="12px" text-anchor="middle">
+                        proxy
+                    </text>
+                </switch>
+            </g>
+        </g>
+        <g>
             <path d="M 224 149 L 235.8 149 Q 245.8 149 245.8 139 L 245.8 89 Q 245.8 79 253.47 79 L 261.14 79" fill="none" stroke="#000000" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
             <path d="M 266.39 79 L 259.39 82.5 L 261.14 79 L 259.39 75.5 Z" fill="#000000" stroke="#000000" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(0, 0, 0), rgb(255, 255, 255)); stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
         </g>
         <g>
-            <path d="M 224 149 L 235 149 Q 245 149 245 159 L 245 201 Q 245 211 370 211 L 379.63 211" fill="none" stroke="#000000" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
-            <path d="M 384.88 211 L 377.88 214.5 L 379.63 211 L 377.88 207.5 Z" fill="#000000" stroke="#000000" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(0, 0, 0), rgb(255, 255, 255)); stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
+            <path d="M 224 149 L 235 149 Q 245 149 245 159 L 245 201 Q 245 211 252.32 211 L 259.63 211" fill="none" stroke="#000000" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
+            <path d="M 264.88 211 L 257.88 214.5 L 259.63 211 L 257.88 207.5 Z" fill="#000000" stroke="#000000" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(0, 0, 0), rgb(255, 255, 255)); stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
         </g>
         <g>
             <path d="M 146 110 L 224 110 L 224 188 L 146 188 Z" fill="#8c4fff" stroke="none" pointer-events="all" style="fill: light-dark(rgb(140, 79, 255), rgb(177, 125, 255));"/>
             <path d="M 201.85 162.51 C 201.85 160.67 200.35 159.17 198.51 159.17 C 196.66 159.17 195.16 160.67 195.16 162.51 C 195.16 164.35 196.66 165.85 198.51 165.85 C 200.35 165.85 201.85 164.35 201.85 162.51 Z M 204.08 162.51 C 204.08 165.58 201.58 168.08 198.51 168.08 C 195.44 168.08 192.94 165.58 192.94 162.51 C 192.94 159.44 195.44 156.94 198.51 156.94 C 201.58 156.94 204.08 159.44 204.08 162.51 Z M 174.29 146.43 C 174.29 144.59 172.79 143.09 170.95 143.09 C 169.11 143.09 167.61 144.59 167.61 146.43 C 167.61 148.27 169.11 149.77 170.95 149.77 C 172.79 149.77 174.29 148.27 174.29 146.43 Z M 176.52 146.43 C 176.52 149.5 174.02 152 170.95 152 C 167.88 152 165.38 149.5 165.38 146.43 C 165.38 143.36 167.88 140.86 170.95 140.86 C 174.02 140.86 176.52 143.36 176.52 146.43 Z M 184.7 128.95 C 184.7 130.79 186.2 132.29 188.04 132.29 C 189.89 132.29 191.38 130.79 191.38 128.95 C 191.38 127.11 189.89 125.61 188.04 125.61 C 186.2 125.61 184.7 127.11 184.7 128.95 Z M 182.47 128.95 C 182.47 125.88 184.97 123.38 188.04 123.38 C 191.11 123.38 193.61 125.88 193.61 128.95 C 193.61 132.02 191.11 134.52 188.04 134.52 C 184.97 134.52 182.47 132.02 182.47 128.95 Z M 213.97 149 C 213.97 138.67 208.43 129.11 199.5 123.94 C 197.9 124.26 196.35 124.7 194.42 125.4 L 193.66 123.31 C 194.67 122.94 195.57 122.65 196.44 122.4 C 192.85 120.85 188.95 120.03 185 120.03 C 183.12 120.03 181.27 120.22 179.46 120.58 C 180.77 121.34 181.93 122.11 183.06 122.96 L 181.71 124.74 C 180.12 123.53 178.47 122.51 176.31 121.38 C 165.36 124.82 157.48 134.47 156.23 145.8 C 158.53 145.34 160.73 145.08 163.18 145.02 L 163.23 147.25 C 160.67 147.31 158.47 147.58 156.06 148.11 C 156.05 148.41 156.03 148.71 156.03 149 C 156.03 158.65 160.8 167.54 168.65 172.9 C 167.25 168.74 166.56 164.81 166.56 160.97 C 166.56 158.79 166.94 156.99 167.33 155.09 C 167.43 154.65 167.52 154.2 167.61 153.73 L 169.8 154.16 C 169.7 154.64 169.61 155.1 169.51 155.54 C 169.12 157.41 168.79 159.02 168.79 160.97 C 168.79 165.33 169.74 169.83 171.69 174.72 C 175.83 176.87 180.31 177.97 185 177.97 C 188.07 177.97 191.07 177.48 193.93 176.54 C 195.05 174.32 195.88 172.24 196.58 169.84 L 198.72 170.46 C 198.21 172.21 197.63 173.8 196.93 175.38 C 198.73 174.57 200.43 173.57 202.03 172.41 C 201.65 171.46 201.23 170.53 200.78 169.61 L 202.77 168.62 C 203.16 169.39 203.51 170.18 203.85 170.98 C 210.3 165.46 213.97 157.54 213.97 149 Z M 216.2 149 C 216.2 158.72 211.78 167.72 204.08 173.68 C 202.17 175.16 200.1 176.39 197.91 177.38 C 196.99 177.8 196.04 178.19 195.07 178.52 C 191.86 179.64 188.47 180.2 185 180.2 C 179.87 180.2 174.78 178.92 170.28 176.51 C 160.11 171.07 153.8 160.53 153.8 149 C 153.8 148.24 153.82 147.65 153.87 147.12 C 154.62 134.1 163.56 122.83 176.09 119.1 C 178.94 118.24 181.94 117.8 185 117.8 C 190.36 117.8 195.63 119.18 200.25 121.79 C 210.09 127.3 216.2 137.73 216.2 149 Z M 182.01 132.8 L 180.54 131.12 C 178.04 133.3 176.1 135.62 173.83 139.11 L 175.7 140.33 C 177.85 137.01 179.68 134.84 182.01 132.8 Z M 178.62 147.25 L 177.9 149.35 C 183.01 151.11 187.48 153.92 191.95 158.18 L 193.49 156.56 C 188.78 152.07 184.05 149.11 178.62 147.25 Z M 193.52 134.14 C 197.7 140.52 200.06 147.52 200.52 154.95 L 198.29 155.09 C 197.85 148.05 195.62 141.41 191.66 135.37 Z" fill="#ffffff" stroke="none" pointer-events="all" style="fill: light-dark(rgb(255, 255, 255), rgb(18, 18, 18));"/>
+        </g>
+        <g>
+            <path d="M 344 211 L 379.63 211" fill="none" stroke="#000000" stroke-miterlimit="10" pointer-events="stroke" style="stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
+            <path d="M 384.88 211 L 377.88 214.5 L 379.63 211 L 377.88 207.5 Z" fill="#000000" stroke="#000000" stroke-miterlimit="10" pointer-events="all" style="fill: light-dark(rgb(0, 0, 0), rgb(255, 255, 255)); stroke: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));"/>
         </g>
         <g>
             <path d="M 386 172 L 464 172 L 464 250 L 386 250 Z" fill="#ed7100" stroke="none" pointer-events="all" style="fill: light-dark(rgb(237, 113, 0), rgb(216, 109, 12));"/>
@@ -27,16 +53,16 @@
                         <div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe center; width: 1px; height: 1px; padding-top: 257px; margin-left: 425px;">
                             <div style="box-sizing: border-box; font-size: 0; text-align: center; color: #232F3E; ">
                                 <div style="display: inline-block; font-size: 12px; font-family: &quot;Helvetica&quot;; color: light-dark(#232F3E, #bdc7d4); line-height: 1.2; pointer-events: all; white-space: nowrap; ">
-                                    Lambda Web Function
+                                    SSR
                                     <div>
-                                        OAC, IAM auth
+                                        Server Functions
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </foreignObject>
                     <text x="425" y="269" fill="#232F3E" font-family="&quot;Helvetica&quot;" font-size="12px" text-anchor="middle">
-                        Lambda Web Function
+                        SSR...
                     </text>
                 </switch>
             </g>
@@ -81,13 +107,13 @@
                         <div xmlns="http://www.w3.org/1999/xhtml" style="display: flex; align-items: unsafe flex-start; justify-content: unsafe flex-start; width: 374px; height: 1px; padding-top: 21px; margin-left: 152px;">
                             <div style="box-sizing: border-box; font-size: 0; text-align: left; color: #CD2264; ">
                                 <div style="display: inline-block; font-size: 12px; font-family: &quot;Helvetica&quot;; color: light-dark(#CD2264, #ff89c2); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; ">
-                                    Webapp admin
+                                    AWS Account
                                 </div>
                             </div>
                         </div>
                     </foreignObject>
                     <text x="152" y="33" fill="#CD2264" font-family="&quot;Helvetica&quot;" font-size="12px">
-                        Webapp admin
+                        AWS Account
                     </text>
                 </switch>
             </g>
