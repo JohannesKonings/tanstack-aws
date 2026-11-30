@@ -2,7 +2,7 @@
 
 Style matches the dark “neon card” AWS architecture poster (official AWS Architecture Icons, numbered glowing edges, two-column “How it works”, IaC footer). Not Archify and not `diagram-design`.
 
-This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not drop these into that folder expecting `diagram-design` to own them. Existing draw.io files (`docs/architecture.drawio.svg`, `docs/tanstack-db-architecture.drawio.svg`) are separate.
+This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not drop these into that folder expecting `diagram-design` to own them.
 
 ## Files
 
@@ -41,5 +41,5 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 ## Caveats already known
 
 - Webapp: WAF is an association on that CloudFront distribution, not a separate request hop. API Gateway is the origin. Webapp admin has no WebACL and no API Gateway; CloudFront calls the web function URL with SigV4 origin access control. `SseApi` is unused; SSE is `/api/persons-stream` on the webapp event function. No cost figure in the repo, so no green cost pill.
-- DB: ElectroDB 3 keys are `$person_1`, `$address_1#id_…`, etc. The draw.io file’s `PERSON#` / `PROFILE#` labels are stale. GSI1 pk values: `PERSONS` | `ADDRESSES` | `BANKACCOUNTS` | `CONTACTS` | `EMPLOYMENTS`.
+- DB: ElectroDB 3 keys are `$person_1`, `$address_1#id_…`, etc. GSI1 pk values: `PERSONS` | `ADDRESSES` | `BANKACCOUNTS` | `CONTACTS` | `EMPLOYMENTS`.
 - The DB poster pill still says `lambda-web @ 484b0c6`. The runtime posters are labeled Webapp and Webapp admin.
