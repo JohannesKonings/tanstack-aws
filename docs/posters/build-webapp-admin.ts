@@ -39,7 +39,7 @@ const nodes: Node[] = [
     420,
     'Arch_AWS-Lambda_64.svg',
     'AWS Lambda',
-    'Web function · Node.js 24.x · IAM auth',
+    'Web function · Node.js 26.x · IAM auth',
     '#FF9900',
     'aws',
   ],
@@ -59,7 +59,7 @@ const nodes: Node[] = [
     660,
     'Arch_Amazon-DynamoDB_64.svg',
     'Amazon DynamoDB',
-    'Todos + Persons · role grant only',
+    'Todos + Persons · shared, not granted',
     '#7C8CFF',
     'aws',
   ],
@@ -69,7 +69,7 @@ const nodes: Node[] = [
     660,
     'Arch_Amazon-DynamoDB_64.svg',
     'Amazon DynamoDB',
-    'Events table · read grant only',
+    'Events table · shared, not granted',
     '#38BDF8',
     'aws',
   ],
@@ -79,7 +79,7 @@ const nodes: Node[] = [
     660,
     'Arch_Amazon-Bedrock_64.svg',
     'Amazon Bedrock',
-    'InvokeModel · role grant only',
+    'Shared service · not granted',
     '#2EE6A8',
     'aws',
   ],
@@ -140,7 +140,7 @@ const legend: LegendItem[] = [
   [
     '4',
     'Stage database',
-    'Admin routes read Aurora table counts over the RDS Data API. The function role is also granted the shared DynamoDB tables and Bedrock; those routes do not call them.',
+    'Admin routes read Aurora table counts over the RDS Data API. The function role can call the Data API, read the database secret, and decrypt with the account key.',
   ],
 ];
 
@@ -159,7 +159,7 @@ const body = `
 <div class="edge-lbl">Global · CloudFront edge</div>
 <div class="region"></div>
 <div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2 (WORKLOAD_REGION in lib/workload-region.ts)</span></div>
-<div class="grants edge-lbl">Role grants · not on the admin request path</div>
+<div class="grants edge-lbl">Shared data · not granted to this role</div>
 ${nodes.map((node) => card(node)).join('')}
 `;
 
@@ -169,7 +169,7 @@ const iac = `<img src="${icon('Arch_AWS-Cloud-Development-Kit_64.svg')}"/><img s
 page({
   title: 'TanStack AWS · Webapp admin',
   subtitle:
-    'TanStack Start on CloudFront and a Node.js 24 Lambda web function, with no API Gateway and no WebACL',
+    'TanStack Start on CloudFront and a Node.js 26 Lambda web function, with no API Gateway and no WebACL',
   pillHtml: 'AWS CDK · <b>Webapp admin</b>',
   layoutCss: layout,
   body,
