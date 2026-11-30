@@ -180,6 +180,20 @@ const applyChangeToCollection = (data: ChangeEventData): void => {
   }
 };
 
+/**
+ * Apply an SSE change while the global flag is set.
+ * The try/finally stays outside the hook so React Compiler can compile useSseSync.
+ * Errors still propagate to the caller's catch.
+ */
+const applySseChange = (data: ChangeEventData): void => {
+  isApplyingSseChange = true;
+  try {
+    applyChangeToCollection(data);
+  } finally {
+    isApplyingSseChange = false;
+  }
+};
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -246,13 +260,7 @@ export const useSseSync = (): SseSyncState & { reconnect: () => void } => {
 
         // Set flag to indicate we're applying SSE changes
         // This prevents mutation handlers from writing back to DynamoDB
-        isApplyingSseChange = true;
-        try {
-          applyChangeToCollection(data);
-        } finally {
-          // Always reset the flag, even if an error occurs
-          isApplyingSseChange = false;
-        }
+        applySseChange(data);
 
         if (data.timestamp) {
           setState((prev) => ({ ...prev, lastSyncTime: new Date(data.timestamp as string) }));
