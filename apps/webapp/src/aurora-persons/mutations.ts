@@ -1,3 +1,4 @@
+import { watchAuroraRequest } from '@tanstack-aws/aurora/aurora-wake';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import {
@@ -40,7 +41,8 @@ export const useCreateAuroraPerson = () => {
   const invalidate = useInvalidateAuroraPersonList();
   const createPerson = useServerFn(createAuroraPersonFn);
   return useMutation({
-    mutationFn: (input: CreateAuroraPersonInput) => createPerson({ data: input }),
+    mutationFn: (input: CreateAuroraPersonInput) =>
+      watchAuroraRequest(createPerson({ data: input })),
     onSuccess: invalidate,
   });
 };
@@ -69,59 +71,73 @@ export const useAuroraPersonDetailMutations = (personId: string) => {
 
   return {
     updatePerson: useMutation({
-      mutationFn: (input: UpdateAuroraPersonInput) => updatePerson({ data: input }),
+      mutationFn: (input: UpdateAuroraPersonInput) =>
+        watchAuroraRequest(updatePerson({ data: input })),
       onSuccess: invalidatePerson,
     }),
     deletePerson: useMutation({
-      mutationFn: (input: DeleteAuroraRowInput) => deletePerson({ data: input }),
+      mutationFn: (input: DeleteAuroraRowInput) =>
+        watchAuroraRequest(deletePerson({ data: input })),
       onSuccess: invalidatePerson,
     }),
     createAddress: useMutation({
-      mutationFn: (input: CreateAuroraAddressInput) => createAddress({ data: input }),
+      mutationFn: (input: CreateAuroraAddressInput) =>
+        watchAuroraRequest(createAddress({ data: input })),
       onSuccess: invalidateDetail,
     }),
     updateAddress: useMutation({
-      mutationFn: (input: UpdateAuroraAddressInput) => updateAddress({ data: input }),
+      mutationFn: (input: UpdateAuroraAddressInput) =>
+        watchAuroraRequest(updateAddress({ data: input })),
       onSuccess: invalidateDetail,
     }),
     deleteAddress: useMutation({
-      mutationFn: (input: DeleteAuroraRowInput) => deleteAddress({ data: input }),
+      mutationFn: (input: DeleteAuroraRowInput) =>
+        watchAuroraRequest(deleteAddress({ data: input })),
       onSuccess: invalidateDetail,
     }),
     createContact: useMutation({
-      mutationFn: (input: CreateAuroraContactInput) => createContact({ data: input }),
+      mutationFn: (input: CreateAuroraContactInput) =>
+        watchAuroraRequest(createContact({ data: input })),
       onSuccess: invalidateDetail,
     }),
     updateContact: useMutation({
-      mutationFn: (input: UpdateAuroraContactInput) => updateContact({ data: input }),
+      mutationFn: (input: UpdateAuroraContactInput) =>
+        watchAuroraRequest(updateContact({ data: input })),
       onSuccess: invalidateDetail,
     }),
     deleteContact: useMutation({
-      mutationFn: (input: DeleteAuroraRowInput) => deleteContact({ data: input }),
+      mutationFn: (input: DeleteAuroraRowInput) =>
+        watchAuroraRequest(deleteContact({ data: input })),
       onSuccess: invalidateDetail,
     }),
     createBankAccount: useMutation({
-      mutationFn: (input: CreateAuroraBankAccountInput) => createBankAccount({ data: input }),
+      mutationFn: (input: CreateAuroraBankAccountInput) =>
+        watchAuroraRequest(createBankAccount({ data: input })),
       onSuccess: invalidateDetail,
     }),
     updateBankAccount: useMutation({
-      mutationFn: (input: UpdateAuroraBankAccountInput) => updateBankAccount({ data: input }),
+      mutationFn: (input: UpdateAuroraBankAccountInput) =>
+        watchAuroraRequest(updateBankAccount({ data: input })),
       onSuccess: invalidateDetail,
     }),
     deleteBankAccount: useMutation({
-      mutationFn: (input: DeleteAuroraRowInput) => deleteBankAccount({ data: input }),
+      mutationFn: (input: DeleteAuroraRowInput) =>
+        watchAuroraRequest(deleteBankAccount({ data: input })),
       onSuccess: invalidateDetail,
     }),
     createEmployment: useMutation({
-      mutationFn: (input: CreateAuroraEmploymentInput) => createEmployment({ data: input }),
+      mutationFn: (input: CreateAuroraEmploymentInput) =>
+        watchAuroraRequest(createEmployment({ data: input })),
       onSuccess: invalidateDetail,
     }),
     updateEmployment: useMutation({
-      mutationFn: (input: UpdateAuroraEmploymentInput) => updateEmployment({ data: input }),
+      mutationFn: (input: UpdateAuroraEmploymentInput) =>
+        watchAuroraRequest(updateEmployment({ data: input })),
       onSuccess: invalidateDetail,
     }),
     deleteEmployment: useMutation({
-      mutationFn: (input: DeleteAuroraRowInput) => deleteEmployment({ data: input }),
+      mutationFn: (input: DeleteAuroraRowInput) =>
+        watchAuroraRequest(deleteEmployment({ data: input })),
       onSuccess: invalidateDetail,
     }),
   };

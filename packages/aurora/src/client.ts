@@ -1,5 +1,6 @@
 import { RDSDataClient } from '@aws-sdk/client-rds-data';
 import { WORKLOAD_REGION } from '../../../lib/workload-region.ts';
+import { attachResumeRetry } from './aurora-wake.ts';
 
 export class AuroraConfigurationError extends Error {
   constructor() {
@@ -24,9 +25,11 @@ const setting = (env: NodeJS.ProcessEnv, name: string): string => {
 };
 
 export const createStageDatabaseClient = (env: NodeJS.ProcessEnv = process.env): RDSDataClient =>
-  new RDSDataClient({
-    region: env.AWS_REGION?.trim() || WORKLOAD_REGION,
-  });
+  attachResumeRetry(
+    new RDSDataClient({
+      region: env.AWS_REGION?.trim() || WORKLOAD_REGION,
+    }),
+  );
 
 export const readAuroraSettings = (env: NodeJS.ProcessEnv): AuroraSettings => ({
   clusterArn: setting(env, 'AURORA_CLUSTER_ARN'),

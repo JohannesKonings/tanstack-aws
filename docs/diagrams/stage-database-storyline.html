@@ -190,6 +190,10 @@
         <p class="spine-index">03</p>
         <p class="spine-name">How the SQL arrives</p>
       </a>
+      <a href="#wake">
+        <p class="spine-index">04</p>
+        <p class="spine-name">Waking a paused cluster</p>
+      </a>
     </nav>
 
     <section class="chapter" id="cluster">
@@ -220,6 +224,17 @@
       <p><code>drizzle-kit generate</code> writes <code>packages/aurora/migrations</code> from <code>person-schema.ts</code>. <code>drizzle-kit migrate</code> applies that folder only when the stage database already exists. Workload deploy and <code>migrate-stage-database.ts</code> create it first on <code>tanstackaws</code>, then apply with <code>migrateStageDatabaseSchema</code>.</p>
       <div class="frame">
         <iframe title="Stage database migrations: generate once, apply three ways" src="./stage-database-migrations.html"></iframe>
+      </div>
+    </section>
+
+    <p class="bridge">After the cluster can pause, opening the site is what starts it again.</p>
+
+    <section class="chapter" id="wake">
+      <p class="chapter-kicker">04 · Wake</p>
+      <h2>Waking a paused cluster</h2>
+      <p>The browser calls <code>pingStageDatabase</code> once per tab after mount. That sends <code>SELECT 1</code> through <code>createStageDatabaseClient</code>. The RDS Data API answers <code>DatabaseResumingException</code>, the page says the database is waking up, and the client sends <code>ExecuteStatement</code> again. The ready reply enables the save buttons.</p>
+      <div class="frame">
+        <iframe title="Waking a paused Aurora cluster" src="./stage-database-wake.html"></iframe>
       </div>
     </section>
 

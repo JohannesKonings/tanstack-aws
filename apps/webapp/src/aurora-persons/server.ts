@@ -6,6 +6,7 @@ import {
   createStageDatabaseClient,
   genderEnum,
 } from '@tanstack-aws/aurora';
+import { watchAuroraRequest } from '@tanstack-aws/aurora/aurora-wake';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { readAuroraPersonDetail, readAuroraPersonList } from './aurora-persons.ts';
@@ -43,13 +44,13 @@ export const auroraPersonDetailQueryKey = (personId: string) =>
 export const auroraPersonQueryStaleTime = 30_000;
 
 export const auroraPersonListQuery = <T>(queryFn: () => Promise<T>) => ({
-  queryFn,
+  queryFn: () => watchAuroraRequest(queryFn()),
   queryKey: auroraPersonListQueryKey,
   staleTime: auroraPersonQueryStaleTime,
 });
 
 export const auroraPersonDetailQuery = <T>(personId: string, queryFn: () => Promise<T>) => ({
-  queryFn,
+  queryFn: () => watchAuroraRequest(queryFn()),
   queryKey: auroraPersonDetailQueryKey(personId),
   staleTime: auroraPersonQueryStaleTime,
 });

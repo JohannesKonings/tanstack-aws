@@ -4,6 +4,7 @@ export {
   readAuroraSettings,
   type AuroraSettings,
 } from './client.ts';
+export { pingStageDatabase } from './ping-stage-database.ts';
 export {
   accountTypeEnum,
   addressPageSchema,

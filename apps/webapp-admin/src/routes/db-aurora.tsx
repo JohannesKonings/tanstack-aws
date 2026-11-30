@@ -1,4 +1,5 @@
 import { AuroraConfigurationError, createStageDatabaseClient } from '@tanstack-aws/aurora';
+import { watchAuroraRequest } from '@tanstack-aws/aurora/aurora-wake';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
@@ -6,6 +7,8 @@ import {
   countStageDatabaseTables,
   type StageTableCounts,
 } from '#apps/webapp-admin/db-aurora/counts.ts';
+
+const stageDatabaseCountsKey = ['db-aurora', 'counts'] as const;
 
 const getStageDatabaseCounts = createServerFn({ method: 'GET' }).handler(async () => {
   try {
@@ -34,8 +37,8 @@ const countLabels = [
 function DbAuroraPage() {
   const getCounts = useServerFn(getStageDatabaseCounts);
   const countsQuery = useQuery({
-    queryFn: () => getCounts(),
-    queryKey: ['db-aurora', 'counts'],
+    queryFn: () => watchAuroraRequest(getCounts()),
+    queryKey: stageDatabaseCountsKey,
   });
   const readyCounts = countsQuery.data?.status === 'ready' ? countsQuery.data.counts : undefined;
 

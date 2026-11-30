@@ -1,3 +1,5 @@
+import { AURORA_WRITE_WAITING } from '@tanstack-aws/aurora/aurora-wake';
+import { useAuroraReadiness } from '@tanstack-aws/aurora/wake';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -15,6 +17,8 @@ export const Route = createFileRoute('/demo/db-persons/aurora')({
 });
 
 function AuroraPersonsPage() {
+  const { ready } = useAuroraReadiness();
+  const databaseWaking = !ready;
   const [showCreateModal, setShowCreateModal] = useState(false);
   const getPersons = useServerFn(getAuroraPersonList);
   const createPerson = useCreateAuroraPerson();
@@ -29,9 +33,20 @@ function AuroraPersonsPage() {
           <p className="mt-1 text-text-secondary">Manage persons stored in the stage database</p>
         </div>
         {persons ? (
-          <Button variant="secondary" onClick={() => setShowCreateModal(true)}>
-            Create Person
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            {databaseWaking ? (
+              <p className="text-sm text-text-secondary" role="status">
+                {AURORA_WRITE_WAITING}
+              </p>
+            ) : null}
+            <Button
+              variant="secondary"
+              disabled={databaseWaking}
+              onClick={() => setShowCreateModal(true)}
+            >
+              Create Person
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -57,6 +72,7 @@ function AuroraPersonsPage() {
       {persons ? <AuroraPersonsTable data={persons} /> : null}
       {showCreateModal ? (
         <CreatePersonModal
+          databaseWaking={databaseWaking}
           onCancel={() => setShowCreateModal(false)}
           onSave={(values) => {
             createPerson.mutate(
