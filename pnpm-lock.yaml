@@ -235,8 +235,8 @@ importers:
         version: 3.0.2
     devDependencies:
       '@jaykingson/vite-plus-base':
-        specifier: 0.0.7
-        version: 0.0.7(bingo-fs@0.8.0)(bingo-systems@0.9.1)(vite-plus@1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
+        specifier: 0.0.10
+        version: 0.0.10(bingo-fs@0.8.0)(bingo-systems@0.9.1)(vite-plus@1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1330,8 +1330,8 @@ packages:
   '@internationalized/number@3.6.9':
     resolution: {integrity: sha512-GgWy2caO/+hV9sT/oCTWGHvbjmJMPT9kkXzoKRLnkEq7adghhR7UprhvY9sXrKfrp3NcDfhF6QQHXR1KfQbB8g==}
 
-  '@jaykingson/vite-plus-base@0.0.7':
-    resolution: {integrity: sha512-J+3xlnOeweDv2i9CVU/8CXpEzwBCkxBfY505N4Eh3d40EEY0sG2niszmym/mnlfv0XbomctxOz4MAiJVjjTsxw==}
+  '@jaykingson/vite-plus-base@0.0.10':
+    resolution: {integrity: sha512-85mmxcbnLwROS/7HV2hQkcPmsTTZ6moTbhN0gUDFDjnzeEgLcGZbuH7vFLjbNIzIebnSjj5pkJ536szwSWlMOA==}
     hasBin: true
     peerDependencies:
       vite-plus: '>=1.0.0'
@@ -7025,7 +7025,7 @@ snapshots:
     dependencies:
       '@swc/helpers': 0.5.24
 
-  '@jaykingson/vite-plus-base@0.0.7(bingo-fs@0.8.0)(bingo-systems@0.9.1)(vite-plus@1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))':
+  '@jaykingson/vite-plus-base@0.0.10(bingo-fs@0.8.0)(bingo-systems@0.9.1)(vite-plus@1.7.0(@types/node@26.6.6)(@vitest/ui@5.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))':
     dependencies:
       bingo: 0.16.2
       bingo-stratum: 0.11.1(bingo-fs@0.8.0)(bingo-systems@0.9.1)(bingo@0.16.2)(zod@4.6.7)
