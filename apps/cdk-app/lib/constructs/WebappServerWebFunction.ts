@@ -10,13 +10,27 @@ import {
 import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 import { Construct, type IConstruct } from 'constructs';
 import { TIMEOUT_IN_SECONDS } from '../../../../lib/sse-stream-timeout.ts';
+import {
+  webFunctionMaxEnvironmentsForStage,
+  webFunctionRateLimitForStage,
+} from '../lambda-reserved-concurrency.ts';
 import { repoPath } from '../repo-root.ts';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
-import { addWebappServerPermissions } from './add-webapp-server-permissions.ts';
+import {
+  addWebappServerPermissions,
+  type WebappServerGrants,
+} from './add-webapp-server-permissions.ts';
+
+/** Previous code versions stay long enough for a rollback, then expire. Current versions stay. */
+const CODE_BUCKET_NONCURRENT_VERSION_EXPIRATION_DAYS = 30;
+/** Abandoned uploads are not a live revision. Abort them so they do not accumulate. */
+const CODE_BUCKET_ABORT_INCOMPLETE_MULTIPART_DAYS = 7;
 
 type WebappServerWebFunctionProps = {
+  appStage: string;
   environment: WebappServerEnvironment;
   serverAssetPath?: string;
+  serverGrants?: WebappServerGrants;
   /**
    * Appended to the stage-preserving stack-name prefix.
    * Both frontends share one stack, so each web function needs its own suffix.
@@ -29,15 +43,33 @@ export class WebappServerWebFunction extends Construct {
   constructor(scope: Construct, id: string, props: WebappServerWebFunctionProps) {
     super(scope, id);
 
-    const { environment, serverAssetPath = '.output/server', webFunctionNameSuffix } = props;
+    const {
+      appStage,
+      environment,
+      serverAssetPath = '.output/server',
+      serverGrants = 'workload',
+      webFunctionNameSuffix,
+    } = props;
 
     // The CDK-managed code bucket enables auto-delete itself. Ephemeral stages also apply
     // BucketAutoDeleteObjects to every bucket, and that second apply fails synthesis.
+    // A revision pins the object version that was current when it was created. This rule
+    // expires only noncurrent versions, so the version a live revision references stays.
     const codeBucket = new Bucket(this, 'CodeBucket', {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       encryption: BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       versioned: true,
+      lifecycleRules: [
+        {
+          abortIncompleteMultipartUploadAfter: Duration.days(
+            CODE_BUCKET_ABORT_INCOMPLETE_MULTIPART_DAYS,
+          ),
+          noncurrentVersionExpiration: Duration.days(
+            CODE_BUCKET_NONCURRENT_VERSION_EXPIRATION_DAYS,
+          ),
+        },
+      ],
     });
     Validations.of(codeBucket).acknowledge({
       id: 'AwsSolutions-S1',
@@ -79,16 +111,21 @@ export class WebappServerWebFunction extends Construct {
       // then starts the generated server at index.mjs. Do not set entryPoint.
       runtime: WebFunctionRuntime.of('nodejs26.x'),
       // aws-cdk-lib 2.278.0 WebFunction has no memorySize; the service default applies.
-      // aws-cdk-lib 2.278.0 WebFunction has no reservedConcurrentExecutions.
+      // WebFunction has no reservedConcurrentExecutions. The endpoint cost cap is
+      // maxEnvironments and rateLimit, varied by stage the way reserved concurrency is.
       // aws-cdk-lib 2.278.0 WebFunction has no tracing; telemetry config is logs only.
       // oxlint-disable-next-line no-magic-numbers
       timeout: Duration.seconds(TIMEOUT_IN_SECONDS),
       environment,
       defaultEndpointAuth: WebFunctionAuthType.IAM_AUTH,
+      defaultEndpoint: {
+        maxEnvironments: webFunctionMaxEnvironmentsForStage(appStage),
+        rateLimit: webFunctionRateLimitForStage(appStage),
+      },
     });
     acknowledgeCodeCopyHandler(this);
 
-    addWebappServerPermissions(this, this.webappServer, environment);
+    addWebappServerPermissions(this, this.webappServer, environment, serverGrants);
   }
 }
 

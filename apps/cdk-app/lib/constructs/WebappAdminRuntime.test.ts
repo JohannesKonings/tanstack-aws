@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+  webFunctionMaxEnvironmentsForStage,
+  webFunctionRateLimitForStage,
+} from '../lambda-reserved-concurrency.ts';
+import { synthesizeWorkloadStack } from '../testing/synthesize-workload-stack.ts';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+const resourcesOf = (template: unknown): Record<string, Record<string, unknown>> => {
+  if (!isRecord(template) || !isRecord(template.Resources)) {
+    throw new Error('Synthesized template has no Resources');
+  }
+
+  const resources: Record<string, Record<string, unknown>> = {};
+  for (const [logicalId, resource] of Object.entries(template.Resources)) {
+    if (!isRecord(resource) || typeof resource.Type !== 'string') {
+      throw new Error(`Resource ${logicalId} is missing Type`);
+    }
+    resources[logicalId] = resource;
+  }
+  return resources;
+};
+
+const logicalRoleId = (role: unknown): string | undefined => {
+  if (typeof role === 'string') return role;
+  if (!isRecord(role)) return undefined;
+
+  const attribute = role['Fn::GetAtt'];
+  if (Array.isArray(attribute) && typeof attribute[0] === 'string') return attribute[0];
+
+  return typeof role.Ref === 'string' ? role.Ref : undefined;
+};
+
+const pushActions = (actions: string[], statement: unknown): void => {
+  if (!isRecord(statement)) return;
+  const action = statement.Action;
+  if (typeof action === 'string') {
+    actions.push(action);
+    return;
+  }
+  if (Array.isArray(action)) {
+    for (const entry of action) {
+      if (typeof entry === 'string') actions.push(entry);
+    }
+  }
+};
+
+const actionsForRole = (
+  resources: Record<string, Record<string, unknown>>,
+  roleId: string,
+): string[] => {
+  const actions: string[] = [];
+
+  for (const [logicalId, resource] of Object.entries(resources)) {
+    if (!isRecord(resource.Properties)) continue;
+
+    if (resource.Type === 'AWS::IAM::Role' && logicalId === roleId) {
+      const inlinePolicies = resource.Properties.Policies;
+      if (!Array.isArray(inlinePolicies)) continue;
+      for (const policy of inlinePolicies) {
+        if (!isRecord(policy) || !isRecord(policy.PolicyDocument)) continue;
+        const statements = policy.PolicyDocument.Statement;
+        if (!Array.isArray(statements)) continue;
+        for (const statement of statements) pushActions(actions, statement);
+      }
+    }
+
+    if (resource.Type !== 'AWS::IAM::Policy') continue;
+    const roles = resource.Properties.Roles;
+    if (!Array.isArray(roles) || !roles.some((role) => logicalRoleId(role) === roleId)) continue;
+    const document = resource.Properties.PolicyDocument;
+    if (!isRecord(document) || !Array.isArray(document.Statement)) continue;
+    for (const statement of document.Statement) pushActions(actions, statement);
+  }
+
+  return actions;
+};
+
+const roleIdFromCompute = (resource: Record<string, unknown>, label: string): string => {
+  if (!isRecord(resource.Properties)) {
+    throw new Error(`${label} is missing Properties`);
+  }
+  const roleId = logicalRoleId(resource.Properties.Role);
+  if (!roleId) throw new Error(`${label} is missing a role`);
+  return roleId;
+};
+
+const webFunctionRoleId = (resources: Record<string, Record<string, unknown>>): string => {
+  const revision = Object.values(resources).find(
+    (resource) => resource.Type === 'AWS::Lambda::WebFunctionRevision',
+  );
+  if (!revision || !isRecord(revision.Properties) || !isRecord(revision.Properties.ServiceConfig)) {
+    throw new Error('Synthesized template has no web function revision');
+  }
+  const roleId = logicalRoleId(revision.Properties.ServiceConfig.ExecutionRoleArn);
+  if (!roleId) throw new Error('Web function revision is missing an execution role');
+  return roleId;
+};
+
+const publicWebappFunction = (
+  resources: Record<string, Record<string, unknown>>,
+): Record<string, unknown> => {
+  const found = Object.values(resources).find((resource) => {
+    if (resource.Type !== 'AWS::Lambda::Function' || !isRecord(resource.Properties)) return false;
+    const environment = resource.Properties.Environment;
+    return (
+      isRecord(environment) &&
+      isRecord(environment.Variables) &&
+      'AURORA_CLUSTER_ARN' in environment.Variables &&
+      resource.Properties.Handler === 'index.handler'
+    );
+  });
+  if (!found) throw new Error('Synthesized template has no public webapp function');
+  return found;
+};
+
+const endpointProperties = (
+  resources: Record<string, Record<string, unknown>>,
+): Record<string, unknown> => {
+  const endpoint = Object.values(resources).find(
+    (resource) => resource.Type === 'AWS::Lambda::WebFunctionEndpoint',
+  );
+  if (!endpoint || !isRecord(endpoint.Properties)) {
+    throw new Error('Synthesized template has no web function endpoint');
+  }
+  return endpoint.Properties;
+};
+
+const hasActionPrefix = (actions: string[], prefix: string): boolean =>
+  actions.some((action) => action.startsWith(prefix));
+
+describe('admin web function cost cap and code bucket', () => {
+  it('caps ephemeral and permanent endpoints the way reserved concurrency is split', () => {
+    expect(webFunctionMaxEnvironmentsForStage('feature-checkout')).toBe(5);
+    expect(webFunctionMaxEnvironmentsForStage('dev')).toBe(5);
+    expect(webFunctionMaxEnvironmentsForStage('main')).toBe(100);
+    expect(webFunctionMaxEnvironmentsForStage('prod')).toBe(100);
+    expect(webFunctionRateLimitForStage('feature-main')).toBe(100);
+    expect(webFunctionRateLimitForStage('test')).toBe(2_000);
+
+    const feature = endpointProperties(resourcesOf(synthesizeWorkloadStack('feature-checkout')));
+    const main = endpointProperties(resourcesOf(synthesizeWorkloadStack('main')));
+
+    expect(feature.ScalingConfig).toEqual({ MaxEnvironments: 5 });
+    expect(feature.ThrottleConfig).toEqual({ RateLimit: 100 });
+    expect(main.ScalingConfig).toEqual({ MaxEnvironments: 100 });
+    expect(main.ThrottleConfig).toEqual({ RateLimit: 2_000 });
+  }, 180_000);
+
+  it('expires noncurrent code versions and aborts incomplete uploads without expiring current objects', () => {
+    const resources = resourcesOf(synthesizeWorkloadStack('feature-checkout'));
+    const codeBuckets = Object.values(resources).filter((resource) => {
+      if (resource.Type !== 'AWS::S3::Bucket' || !isRecord(resource.Properties)) return false;
+      return resource.Properties.LifecycleConfiguration !== undefined;
+    });
+
+    expect(codeBuckets).toHaveLength(1);
+    const bucket = codeBuckets[0];
+    if (!bucket || !isRecord(bucket.Properties)) {
+      throw new Error('Code bucket is missing properties');
+    }
+
+    const lifecycle = bucket.Properties.LifecycleConfiguration;
+    if (!isRecord(lifecycle) || !Array.isArray(lifecycle.Rules)) {
+      throw new Error('Code bucket is missing lifecycle rules');
+    }
+
+    expect(lifecycle.Rules).toEqual([
+      {
+        AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 },
+        NoncurrentVersionExpiration: { NoncurrentDays: 30 },
+        Status: 'Enabled',
+      },
+    ]);
+  }, 180_000);
+});
+
+describe('admin server grants and stack outputs', () => {
+  it('limits admin to Aurora and keeps the public webapp grants', () => {
+    const resources = resourcesOf(synthesizeWorkloadStack('feature-checkout'));
+    const adminActions = actionsForRole(resources, webFunctionRoleId(resources));
+    const publicActions = actionsForRole(
+      resources,
+      roleIdFromCompute(publicWebappFunction(resources), 'public webapp'),
+    );
+
+    expect(adminActions).toEqual(
+      expect.arrayContaining([
+        'rds-data:ExecuteStatement',
+        'rds-data:BatchExecuteStatement',
+        'secretsmanager:GetSecretValue',
+        'kms:Decrypt',
+      ]),
+    );
+    expect(hasActionPrefix(adminActions, 'dynamodb:')).toBe(false);
+    expect(hasActionPrefix(adminActions, 'bedrock:')).toBe(false);
+    expect(hasActionPrefix(adminActions, 'cloudwatch:')).toBe(false);
+
+    expect(publicActions).toEqual(
+      expect.arrayContaining([
+        'rds-data:ExecuteStatement',
+        'bedrock:InvokeModel',
+        'bedrock:InvokeModelWithResponseStream',
+        'cloudwatch:GetMetricStatistics',
+        'dynamodb:GetItem',
+        'dynamodb:PutItem',
+      ]),
+    );
+  }, 180_000);
+
+  it('publishes the admin distribution and web function endpoint', () => {
+    const template = synthesizeWorkloadStack('feature-checkout');
+    if (!isRecord(template) || !isRecord(template.Outputs)) {
+      throw new Error('Synthesized template has no Outputs');
+    }
+
+    expect(Object.keys(template.Outputs)).toEqual(
+      expect.arrayContaining([
+        'WebappAdminDistributionDomain',
+        'WebappAdminDistributionUrl',
+        'WebappAdminWebFunctionEndpointDomain',
+        'WebappAdminWebFunctionEndpointUrl',
+      ]),
+    );
+
+    const logicalIds = Object.keys(resourcesOf(template));
+    expect(logicalIds.some((id) => id.includes('WebappDistributionApiGw'))).toBe(true);
+    expect(logicalIds.some((id) => id.includes('WebappAssetsDeploymentApiGw'))).toBe(true);
+  }, 180_000);
+});

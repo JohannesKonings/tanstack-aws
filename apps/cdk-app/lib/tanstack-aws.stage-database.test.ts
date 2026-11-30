@@ -1,43 +1,11 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { createCdkApp } from './cdk-app.ts';
 import { webFunctionNameWithStage } from './constructs/WebappServerWebFunction.ts';
-import { repoPath } from './repo-root.ts';
-import { TanstackAwsStack } from './tanstack-aws.ts';
-
-const ensureAssetDir = (relativePath: string): void => {
-  const directory = repoPath(relativePath);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'placeholder.txt'), 'placeholder');
-};
+import { synthesizeWorkloadStack } from './testing/synthesize-workload-stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-let workloadTemplate: unknown;
-
-const synthesizeWorkloadStack = (): unknown => {
-  if (workloadTemplate !== undefined) {
-    return workloadTemplate;
-  }
-  for (const assetPath of [
-    '.output/server',
-    '.output/public',
-    'apps/webapp-admin/.output/server',
-    'apps/webapp-admin/.output/public',
-  ]) {
-    ensureAssetDir(assetPath);
-  }
-
-  const app = createCdkApp();
-  const stack = new TanstackAwsStack(app, 'TanstackAwsStack-feature-checkout', {
-    appStage: 'feature-checkout',
-    env: { account: '123456789012', region: 'us-east-2' },
-  });
-  workloadTemplate = app.synth().getStackByName(stack.stackName).template;
-  return workloadTemplate;
-};
+const synthesizeFeatureStack = (): unknown => synthesizeWorkloadStack('feature-checkout');
 
 const webFunctionName = (template: unknown): string => {
   if (!isRecord(template) || !isRecord(template.Resources)) {
@@ -113,7 +81,7 @@ const outputValue = (template: unknown, name: string): unknown => {
 
 describe('Workload stack stage database', () => {
   it('gives both workload frontends the stage database connection and exports it', () => {
-    const template = synthesizeWorkloadStack();
+    const template = synthesizeFeatureStack();
     const environments = auroraEnvironments(template);
 
     expect(environments).toHaveLength(2);
@@ -128,7 +96,7 @@ describe('Workload stack stage database', () => {
   }, 180_000);
 
   it('names the web function with the stage, like the event function stack prefix', () => {
-    expect(webFunctionName(synthesizeWorkloadStack())).toBe(
+    expect(webFunctionName(synthesizeFeatureStack())).toBe(
       'TanstackAwsStack-feature-checkout-webapp-admin',
     );
   }, 180_000);

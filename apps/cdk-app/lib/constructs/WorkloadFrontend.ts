@@ -1,5 +1,8 @@
+import type { Distribution } from 'aws-cdk-lib/aws-cloudfront';
+import type { WebFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
+import type { WebappServerGrants } from './add-webapp-server-permissions.ts';
 import type { SharedWorkloadData } from './SharedWorkloadData.ts';
 import { WebappApi } from './WebappApi.ts';
 import { WebappAssetsBucket } from './WebappAssetsBucket.ts';
@@ -18,6 +21,11 @@ type WorkloadFrontendBaseProps = {
   publicAssetPath: string;
   customHostname?: string;
   attachProtectedWebAcl?: boolean;
+  /**
+   * `workload` grants Aurora, DynamoDB, Bedrock, and CloudWatch.
+   * `aurora` grants the Data API, the database secret, and the account key.
+   */
+  serverGrants?: WebappServerGrants;
 };
 
 type WorkloadFrontendProps = WorkloadFrontendBaseProps &
@@ -34,6 +42,9 @@ type WorkloadFrontendProps = WorkloadFrontendBaseProps &
   );
 
 export class WorkloadFrontend extends Construct {
+  readonly distribution: Distribution;
+  readonly webFunction?: WebFunction;
+
   constructor(scope: Construct, id: string, props: WorkloadFrontendProps) {
     super(scope, id);
 
@@ -46,6 +57,7 @@ export class WorkloadFrontend extends Construct {
       publicAssetPath,
       customHostname,
       attachProtectedWebAcl,
+      serverGrants = 'workload',
     } = props;
 
     const webappServer =
@@ -53,8 +65,10 @@ export class WorkloadFrontend extends Construct {
         ? {
             kind: 'web' as const,
             fn: new WebappServerWebFunction(this, 'WebappServer', {
+              appStage,
               environment,
               serverAssetPath,
+              serverGrants,
               webFunctionNameSuffix: props.webFunctionNameSuffix,
             }).webappServer,
           }
@@ -64,12 +78,17 @@ export class WorkloadFrontend extends Construct {
               appStage,
               environment,
               serverAssetPath,
+              serverGrants,
             }).webappServer,
           };
 
-    sharedData.dbTodos.grantReadWriteData(webappServer.fn);
-    sharedData.dbPersons.grantReadWriteData(webappServer.fn);
-    sharedData.eventsTable.grantReadData(webappServer.fn);
+    this.webFunction = webappServer.kind === 'web' ? webappServer.fn : undefined;
+
+    if (serverGrants === 'workload') {
+      sharedData.dbTodos.grantReadWriteData(webappServer.fn);
+      sharedData.dbPersons.grantReadWriteData(webappServer.fn);
+      sharedData.eventsTable.grantReadData(webappServer.fn);
+    }
 
     const assetsBucket = new WebappAssetsBucket(this, 'WebappAssetsBucket');
 
@@ -89,6 +108,8 @@ export class WorkloadFrontend extends Construct {
               api: new WebappApi(this, 'WebappApi', { webappServer: webappServer.fn }).webappApi,
             },
     });
+
+    this.distribution = distributionApiGw.distribution;
 
     new WebappAssetsDeployment(this, 'WebappAssetsDeploymentApiGw', {
       assetsBucket: assetsBucket.assetsBucket,

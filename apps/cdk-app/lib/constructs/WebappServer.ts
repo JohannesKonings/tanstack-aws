@@ -8,12 +8,16 @@ import {
 } from '../lambda-reserved-concurrency.ts';
 import { repoPath } from '../repo-root.ts';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
-import { addWebappServerPermissions } from './add-webapp-server-permissions.ts';
+import {
+  addWebappServerPermissions,
+  type WebappServerGrants,
+} from './add-webapp-server-permissions.ts';
 
 type WebappServerProps = {
   appStage: string;
   environment: WebappServerEnvironment;
   serverAssetPath?: string;
+  serverGrants?: WebappServerGrants;
 };
 export class WebappServer extends Construct {
   readonly webappServer: Function;
@@ -21,7 +25,12 @@ export class WebappServer extends Construct {
   constructor(scope: Construct, id: string, props: WebappServerProps) {
     super(scope, id);
 
-    const { appStage, environment, serverAssetPath = '.output/server' } = props;
+    const {
+      appStage,
+      environment,
+      serverAssetPath = '.output/server',
+      serverGrants = 'workload',
+    } = props;
 
     this.webappServer = new Function(this, 'WebappServer', {
       code: Code.fromAsset(repoPath(serverAssetPath)),
@@ -40,6 +49,6 @@ export class WebappServer extends Construct {
       tracing: Tracing.ACTIVE,
     });
 
-    addWebappServerPermissions(this, this.webappServer, environment);
+    addWebappServerPermissions(this, this.webappServer, environment, serverGrants);
   }
 }

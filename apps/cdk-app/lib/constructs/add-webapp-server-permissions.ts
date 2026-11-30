@@ -11,10 +11,18 @@ type WebappServerPermissionTarget = IGrantable &
     addToRolePolicy(statement: PolicyStatement): void;
   };
 
+/**
+ * `workload` is the public webapp: Aurora, Bedrock, and CloudWatch.
+ * The caller grants DynamoDB. `aurora` is admin: Data API, the database secret,
+ * and the account key only.
+ */
+export type WebappServerGrants = 'aurora' | 'workload';
+
 export const addWebappServerPermissions = (
   scope: Construct,
   fn: WebappServerPermissionTarget,
   environment: WebappServerEnvironment,
+  grants: WebappServerGrants = 'workload',
 ): void => {
   fn.addToRolePolicy(
     new PolicyStatement({
@@ -39,27 +47,31 @@ export const addWebappServerPermissions = (
   fn.addToRolePolicy(accountKeyDecryptStatement(scope));
   Tags.of(fn).add('IsWebAppServer', 'true');
 
-  fn.addToRolePolicy(
-    new PolicyStatement({
-      actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
-      effect: Effect.ALLOW,
-      resources: ['*'],
-    }),
-  );
+  if (grants === 'workload') {
+    fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+        effect: Effect.ALLOW,
+        resources: ['*'],
+      }),
+    );
 
-  fn.addToRolePolicy(
-    new PolicyStatement({
-      actions: ['cloudwatch:GetMetricStatistics', 'cloudwatch:ListMetrics'],
-      effect: Effect.ALLOW,
-      resources: ['*'],
-    }),
-  );
+    fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['cloudwatch:GetMetricStatistics', 'cloudwatch:ListMetrics'],
+        effect: Effect.ALLOW,
+        resources: ['*'],
+      }),
+    );
+  }
 
   Validations.of(fn).acknowledge(
     {
       id: 'AwsSolutions-IAM5',
       reason:
-        'Bedrock InvokeModel requires *; model ARNs are dynamic. CloudWatch ListMetrics/GetMetricStatistics require * per AWS API design. DynamoDB GSI uses table/index ARN patterns. Decrypt is limited to the alias/account key by kms:ResourceAliases.',
+        grants === 'aurora'
+          ? 'Decrypt is limited to the alias/account key by kms:ResourceAliases. The key id is a wildcard because the alias target is resolved at request time.'
+          : 'Bedrock InvokeModel requires *; model ARNs are dynamic. CloudWatch ListMetrics/GetMetricStatistics require * per AWS API design. DynamoDB GSI uses table/index ARN patterns. Decrypt is limited to the alias/account key by kms:ResourceAliases.',
     },
     {
       id: 'AwsSolutions-IAM4',

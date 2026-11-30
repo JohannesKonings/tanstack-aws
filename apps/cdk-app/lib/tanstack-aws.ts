@@ -38,7 +38,7 @@ export class TanstackAwsStack extends cdk.Stack {
       webappFunctionType: 'event-function',
     });
 
-    new WorkloadFrontend(this, 'WebappAdmin', {
+    const admin = new WorkloadFrontend(this, 'WebappAdmin', {
       appLabel: 'Webapp admin',
       appStage: props.appStage,
       environment,
@@ -49,9 +49,32 @@ export class TanstackAwsStack extends cdk.Stack {
       // A pricing-plan WebACL can belong to only one distribution. The public
       // webapp owns it, so admin stays without a WebACL.
       attachProtectedWebAcl: false,
+      serverGrants: 'aurora',
       webappFunctionType: 'web-function',
       webFunctionNameSuffix: '-webapp-admin',
     });
+
+    const adminDistributionDomain = admin.distribution.distributionDomainName;
+    new cdk.CfnOutput(this, 'WebappAdminDistributionDomain', {
+      exportName: `${this.stackName}-WebappAdminDistributionDomain`,
+      value: adminDistributionDomain,
+    });
+    new cdk.CfnOutput(this, 'WebappAdminDistributionUrl', {
+      exportName: `${this.stackName}-WebappAdminDistributionUrl`,
+      value: `https://${adminDistributionDomain}`,
+    });
+
+    const adminEndpoint = admin.webFunction?.endpoint.domainName;
+    if (adminEndpoint) {
+      new cdk.CfnOutput(this, 'WebappAdminWebFunctionEndpointDomain', {
+        exportName: `${this.stackName}-WebappAdminWebFunctionEndpointDomain`,
+        value: adminEndpoint,
+      });
+      new cdk.CfnOutput(this, 'WebappAdminWebFunctionEndpointUrl', {
+        exportName: `${this.stackName}-WebappAdminWebFunctionEndpointUrl`,
+        value: `https://${adminEndpoint}`,
+      });
+    }
 
     for (const output of webappServerStackOutputs(environment)) {
       new cdk.CfnOutput(this, output.logicalId, {
