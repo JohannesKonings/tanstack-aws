@@ -5,9 +5,10 @@ import { PersonForm } from './PersonForm';
 interface CreatePersonModalProps {
   onSave: (person: Omit<Person, 'id' | 'createdAt' | 'updatedAt'>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
-export const CreatePersonModal = ({ onSave, onCancel }: CreatePersonModalProps) => (
+export const CreatePersonModal = ({ onSave, onCancel, databaseWaking }: CreatePersonModalProps) => (
   <Dialog
     open
     onOpenChange={(open) => {
@@ -19,7 +20,12 @@ export const CreatePersonModal = ({ onSave, onCancel }: CreatePersonModalProps) 
     <DialogContent size="sm">
       <DialogHeader title="Create Person" />
       <DialogBody>
-        <PersonForm onSave={onSave} onCancel={onCancel} isLoading={false} />
+        <PersonForm
+          onSave={onSave}
+          onCancel={onCancel}
+          isLoading={false}
+          databaseWaking={databaseWaking}
+        />
       </DialogBody>
     </DialogContent>
   </Dialog>

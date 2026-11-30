@@ -1,6 +1,7 @@
+import { isDatabaseResumingError } from './database-resuming.ts';
+
 const AURORA_RESUME_RETRY_ATTEMPTS = 4;
 const AURORA_RESUME_RETRY_DELAY_MS = 30_000;
-const AURORA_RESUMING_ERROR = 'resuming after being auto-paused';
 
 export type AuroraResumeRetryOptions = {
   attempts?: number;
@@ -13,17 +14,6 @@ const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-
-const errorText = (error: unknown): string => {
-  if (!(error instanceof Error)) {
-    return String(error);
-  }
-  const cause = error.cause === undefined ? '' : errorText(error.cause);
-  return `${error.message}\n${cause}`;
-};
-
-const isAuroraResumingError = (error: unknown): boolean =>
-  errorText(error).includes(AURORA_RESUMING_ERROR);
 
 const logRetry = (retry: { attempt: number; attempts: number; delayMs: number }): void => {
   // oxlint-disable-next-line no-console -- resume retries are swallowed until the last failure
@@ -47,7 +37,7 @@ export const withAuroraResumeRetry = async <T>(
       // oxlint-disable-next-line no-await-in-loop -- sequential retries with backoff
       return await operation();
     } catch (error) {
-      if (!isAuroraResumingError(error) || attempt >= attempts) {
+      if (!isDatabaseResumingError(error) || attempt >= attempts) {
         throw error;
       }
       const retry = { attempt: attempt + 1, attempts, delayMs };

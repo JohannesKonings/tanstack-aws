@@ -190,12 +190,16 @@
         <p class="spine-index">03</p>
         <p class="spine-name">How the SQL arrives</p>
       </a>
+      <a href="#wake">
+        <p class="spine-index">04</p>
+        <p class="spine-name">Waking a paused cluster</p>
+      </a>
     </nav>
 
     <section class="chapter" id="cluster">
       <p class="chapter-kicker">01 · Containment</p>
       <h2>Where it lives</h2>
-      <p>The shared Aurora cluster is Data API only. The maintenance database <code>tanstackaws</code> holds no person tables. It runs <code>CREATE DATABASE</code> for every stage database and <code>DROP DATABASE</code> only for ephemeral ones. <code>main</code> and <code>prod</code> stay. Person tables live in schema <code>default</code> inside the stage database, and that schema is never named after the stage.</p>
+      <p>The shared Aurora cluster is Data API only. The maintenance database <code>tanstackaws</code> holds no person tables. It runs <code>CREATE DATABASE</code> for every stage database and <code>DROP DATABASE</code> only for ephemeral ones. Permanent stages stay. The figure shows <code>main</code>, <code>prod</code>, and one feature stage; <code>test</code> stays the same way. Person tables live in schema <code>default</code> inside the stage database, and that schema is never named after the stage.</p>
       <div class="frame">
         <iframe title="Stage databases on the shared Aurora cluster" src="./stage-database-containment.html"></iframe>
       </div>
@@ -206,7 +210,7 @@
     <section class="chapter" id="deploy">
       <p class="chapter-kicker">02 · Lifecycle</p>
       <h2>What deploy does</h2>
-      <p><code>StageDatabaseLifecycle</code> sends a custom resource event to <code>stage-database-lifecycle.ts</code>. Create or Update runs <code>CREATE DATABASE</code> on <code>tanstackaws</code>, leaves an existing stage database in place, and applies pending <code>migration.sql</code>. Delete of an ephemeral stage runs <code>DROP DATABASE</code>. Delete of <code>main</code> or <code>prod</code> leaves the stage database in place.</p>
+      <p><code>StageDatabaseLifecycle</code> sends a custom resource event to <code>stage-database-lifecycle.ts</code>. Create or Update runs <code>CREATE DATABASE</code> on <code>tanstackaws</code>, leaves an existing stage database in place, and applies pending <code>migration.sql</code>. Delete of an ephemeral stage runs <code>DROP DATABASE</code>. Delete of a permanent stage (<code>main</code>, <code>test</code>, or <code>prod</code>) leaves the stage database in place.</p>
       <div class="frame">
         <iframe title="Stage database lifecycle on deploy" src="./stage-database-lifecycle.html"></iframe>
       </div>
@@ -220,6 +224,17 @@
       <p><code>drizzle-kit generate</code> writes <code>packages/aurora/migrations</code> from <code>person-schema.ts</code>. <code>drizzle-kit migrate</code> applies that folder only when the stage database already exists. Workload deploy and <code>migrate-stage-database.ts</code> create it first on <code>tanstackaws</code>, then apply with <code>migrateStageDatabaseSchema</code>.</p>
       <div class="frame">
         <iframe title="Stage database migrations: generate once, apply three ways" src="./stage-database-migrations.html"></iframe>
+      </div>
+    </section>
+
+    <p class="bridge">After the cluster can pause, opening the site is what starts it again.</p>
+
+    <section class="chapter" id="wake">
+      <p class="chapter-kicker">04 · Wake</p>
+      <h2>Waking a paused cluster</h2>
+      <p>The browser renders the shell without waiting, then calls <code>probeStageDatabase</code> with <code>SELECT 1</code>. A <code>resumed</code> reply shows the waking toast and disables save buttons. <code>createStageDatabaseClient</code> loads the persons and sends <code>ExecuteStatement</code> again. The ready reply enables the save buttons.</p>
+      <div class="frame">
+        <iframe title="Waking a paused Aurora cluster" src="./stage-database-wake.html"></iframe>
       </div>
     </section>
 

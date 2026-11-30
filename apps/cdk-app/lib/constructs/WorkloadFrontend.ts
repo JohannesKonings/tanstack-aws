@@ -61,6 +61,7 @@ export class WorkloadFrontend extends Construct {
         : {
             kind: 'api' as const,
             fn: new WebappServer(this, 'WebappServer', {
+              appStage,
               environment,
               serverAssetPath,
             }).webappServer,

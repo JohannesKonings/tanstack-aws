@@ -2,6 +2,7 @@
 // oxlint-disable no-ternary
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
+import { DatabaseWakeSubmit } from '#apps/webapp/aurora-persons/save-button.tsx';
 import { Button } from '#apps/webapp/components/ui/button';
 import { SelectDropdown } from '#apps/webapp/components/ui/dropdown';
 import { Input } from '#apps/webapp/components/ui/input';
@@ -31,9 +32,16 @@ interface BankAccountFormProps {
   onSave: (values: BankAccountFormValues) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  databaseWaking?: boolean;
 }
 
-export const BankAccountForm = ({ account, onSave, onCancel, isLoading }: BankAccountFormProps) => {
+export const BankAccountForm = ({
+  account,
+  onSave,
+  onCancel,
+  isLoading,
+  databaseWaking,
+}: BankAccountFormProps) => {
   const formApi = useForm({
     defaultValues: {
       bankName: account?.bankName ?? '',
@@ -193,9 +201,9 @@ export const BankAccountForm = ({ account, onSave, onCancel, isLoading }: BankAc
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={isLoading}>
+        <DatabaseWakeSubmit loading={isLoading} waking={databaseWaking}>
           Save
-        </Button>
+        </DatabaseWakeSubmit>
       </div>
     </form>
   );

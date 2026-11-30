@@ -2,6 +2,7 @@
 // oxlint-disable no-magic-numbers
 import { useForm } from '@tanstack/react-form';
 import { z } from 'zod';
+import { DatabaseWakeSubmit } from '#apps/webapp/aurora-persons/save-button.tsx';
 import { Button } from '#apps/webapp/components/ui/button';
 import { Input } from '#apps/webapp/components/ui/input';
 import type { Employment } from '#apps/webapp/types/person';
@@ -24,6 +25,7 @@ interface EmploymentFormProps {
   onSave: (values: EmploymentFormValues) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  databaseWaking?: boolean;
 }
 
 export const EmploymentForm = ({
@@ -31,6 +33,7 @@ export const EmploymentForm = ({
   onSave,
   onCancel,
   isLoading,
+  databaseWaking,
 }: EmploymentFormProps) => {
   const formApi = useForm({
     defaultValues: {
@@ -244,9 +247,9 @@ export const EmploymentForm = ({
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={isLoading}>
+        <DatabaseWakeSubmit loading={isLoading} waking={databaseWaking}>
           Save
-        </Button>
+        </DatabaseWakeSubmit>
       </div>
     </form>
   );

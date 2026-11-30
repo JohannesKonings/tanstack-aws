@@ -7,6 +7,7 @@ interface EmploymentFormModalProps {
   employment?: Employment;
   onSave: (employment: Omit<Employment, 'id'>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
 export const EmploymentFormModal = ({
@@ -14,6 +15,7 @@ export const EmploymentFormModal = ({
   employment,
   onSave,
   onCancel,
+  databaseWaking,
 }: EmploymentFormModalProps) => {
   let title = 'Add Employment';
   if (employment) {
@@ -45,7 +47,12 @@ export const EmploymentFormModal = ({
       <DialogContent size="sm">
         <DialogHeader title={title} />
         <DialogBody>
-          <EmploymentForm employment={employment} onSave={handleSave} onCancel={onCancel} />
+          <EmploymentForm
+            employment={employment}
+            onSave={handleSave}
+            onCancel={onCancel}
+            databaseWaking={databaseWaking}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

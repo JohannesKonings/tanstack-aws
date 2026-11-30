@@ -1,3 +1,5 @@
+import { AURORA_WRITE_WAITING } from '@tanstack-aws/aurora/aurora-wake';
+import { useAuroraReadiness } from '@tanstack-aws/aurora/wake';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -9,16 +11,11 @@ import {
 import { Button } from '#apps/webapp/components/ui/button';
 
 export const Route = createFileRoute('/demo/db-persons/aurora_/$id')({
-  loader: ({ context, params }) =>
-    context.queryClient.prefetchQuery(
-      auroraPersonDetailQuery(params.id, () =>
-        getAuroraPersonDetail({ data: { personId: params.id } }),
-      ),
-    ),
   component: AuroraPersonPage,
 });
 
 function AuroraPersonPage() {
+  const { waking } = useAuroraReadiness();
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const getPerson = useServerFn(getAuroraPersonDetail);
@@ -37,6 +34,11 @@ function AuroraPersonPage() {
         </Button>
       </div>
 
+      {waking ? (
+        <p className="mb-4 text-sm text-text-secondary" role="status">
+          {AURORA_WRITE_WAITING}
+        </p>
+      ) : null}
       {personQuery.isPending ? <p className="text-text-secondary">Loading person…</p> : null}
       {personQuery.isError ? (
         <p className="text-ds-terracotta-400" role="alert">

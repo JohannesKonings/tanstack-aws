@@ -7,6 +7,7 @@ interface AddressFormModalProps {
   address?: Address;
   onSave: (address: Omit<Address, 'id'>) => void;
   onCancel: () => void;
+  databaseWaking?: boolean;
 }
 
 export const AddressFormModal = ({
@@ -14,6 +15,7 @@ export const AddressFormModal = ({
   address,
   onSave,
   onCancel,
+  databaseWaking,
 }: AddressFormModalProps) => {
   let title = 'Add Address';
   if (address) {
@@ -44,7 +46,12 @@ export const AddressFormModal = ({
       <DialogContent size="sm">
         <DialogHeader title={title} />
         <DialogBody>
-          <AddressForm address={address} onSave={handleSave} onCancel={onCancel} />
+          <AddressForm
+            address={address}
+            onSave={handleSave}
+            onCancel={onCancel}
+            databaseWaking={databaseWaking}
+          />
         </DialogBody>
       </DialogContent>
     </Dialog>

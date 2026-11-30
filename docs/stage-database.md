@@ -1,6 +1,6 @@
 # Stage database lifecycle and migrations
 
-Each workload stage has its own **stage database** on the shared Aurora cluster. `main` and `prod` are permanent stages. Every other stage is ephemeral. The database name comes from the stage: `main`, `prod`, or `feature_checkout`.
+Each workload stage has its own **stage database** on the shared Aurora cluster. Whether a delete drops that database follows the stage lifecycle, not the stage name. Permanent stages (`main`, `test`, and `prod`) keep theirs. Branch stages and the `dev` fallback are ephemeral and drop theirs. The database name comes from the stage: `main`, `prod`, or `feature_checkout`. The figure shows `main`, `prod`, and one feature stage; `test` follows the same keep-on-delete rule as `main` and `prod`.
 
 Person tables live in schema `default` inside that database. The schema is never named after the stage, so the `main` stage database and schema `default` are different identifiers.
 
@@ -50,19 +50,43 @@ sequenceDiagram
   Handler->>Stage: Apply pending migration.sql
   Stack->>Handler: Delete ephemeral stage
   Handler->>Maint: DROP DATABASE
-  Stack->>Handler: Delete main or prod
+  Stack->>Handler: Delete permanent stage
   Note over Handler, Stage: Stage database stays
 ```
 
-| Custom resource event    | What the lifecycle does                                                                                                                          |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Create or Update         | `CREATE DATABASE` on the maintenance database, then apply pending migrations to the stage database. An existing stage database is left in place. |
-| Delete, ephemeral stage  | `DROP DATABASE` for that stage database.                                                                                                         |
-| Delete, `main` or `prod` | Leave the stage database in place.                                                                                                               |
+| Custom resource event   | What the lifecycle does                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Create or Update        | `CREATE DATABASE` on the maintenance database, then apply pending migrations to the stage database. An existing stage database is left in place. |
+| Delete, ephemeral stage | `DROP DATABASE` for that stage database.                                                                                                         |
+| Delete, permanent stage | Leave the stage database in place. `main`, `test`, and `prod` are permanent.                                                                     |
 
 `migrationsHash` is a hash of every `migration.sql` in `packages/aurora/migrations`. A new or edited migration changes the custom resource, so the next deploy runs the handler again. Snapshot-only edits do not.
 
-The handler retries a call when Aurora reports `resuming after being auto-paused`: four retries, 30 seconds apart. The same function, `withAuroraResumeRetry`, covers the local create-and-migrate command below. Any other error fails immediately.
+The handler retries a call when Aurora reports `DatabaseResumingException` or `resuming after being auto-paused`: four retries, 30 seconds apart. The same function, `withAuroraResumeRetry`, covers the local create-and-migrate command below. Any other error fails immediately.
+
+## Waking a paused cluster
+
+`DatabaseResumingException` means the Data API cancelled the request because the instance was paused. The statement did not run. [ExecuteStatement](https://docs.aws.amazon.com/rdsdataservice/latest/APIReference/API_ExecuteStatement.html) says the call automatically starts the resume and the caller should try again. Retrying that same command does not repeat a committed write. `createStageDatabaseClient` wraps `RDSDataClient.send`, so `ExecuteStatement`, `BatchExecuteStatement`, `BeginTransaction`, `CommitTransaction`, and `RollbackTransaction` share one retry: 1s, 2s, 4s, then 8s, for about 30 seconds. Drizzle uses that client for every read and write.
+
+The Aurora persons list, the person detail page, and admin `/db-aurora` render their shell without waiting for Aurora. The browser loads the rows after paint. Opening either site also runs one `SELECT 1` per tab, after mount, and returns as soon as the Data API accepts it or answers `DatabaseResumingException`. That flag, or any Aurora call still in flight after 2 seconds, shows "Waking up the database, please wait" and disables save and submit buttons with "Waking up the database…" beside them. A warm call that finishes sooner does not. The person list and detail queries still retry inside `createStageDatabaseClient` until the rows arrive, so the form is not submitted again.
+
+```mermaid
+sequenceDiagram
+  participant Browser
+  participant Ping as probeStageDatabase
+  participant Client as createStageDatabaseClient
+  participant DataApi as RDS Data API
+
+  Note over Browser: render shell without waiting
+  Browser->>Ping: SELECT 1 after mount
+  Ping->>DataApi: ExecuteStatement
+  DataApi-->>Browser: resumed
+  Note over Browser: Waking up the database, please wait
+  Browser->>Client: load persons
+  Client->>DataApi: ExecuteStatement again
+  DataApi-->>Browser: ready
+  Note over Browser: save buttons enable
+```
 
 ## Migrations
 
@@ -111,4 +135,5 @@ These tasks read the deployed workload stack. Set `APP_STAGE` to select a stack 
 | Create, drop, and the refusal to treat the maintenance database as a stage database | `packages/aurora/src/stage-database-lifecycle.ts`       |
 | Apply migration SQL                                                                 | `packages/aurora/src/stage-database-drizzle-migrate.ts` |
 | Deploy custom resource and migration hash                                           | `apps/cdk-app/lib/constructs/StageDatabaseLifecycle.ts` |
-| Auto-pause retry                                                                    | `packages/aurora/src/aurora-resume.ts`                  |
+| Deploy and seed auto-pause retry                                                    | `packages/aurora/src/aurora-resume.ts`                  |
+| Data API resume retry, shell-first page load, resume flag, and write gate           | `packages/aurora/src/aurora-wake.ts`                    |

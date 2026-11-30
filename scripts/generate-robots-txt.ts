@@ -12,12 +12,13 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { PRODUCTION_STAGE } from '../lib/stage-name.ts';
 
 const appStage = process.env.APP_STAGE || 'dev';
 const productionDomain = 'https://tanstack-aws-examples.com';
 
 const getSitemapSection = (): string => {
-  if (appStage === 'prod') {
+  if (appStage === PRODUCTION_STAGE) {
     return `
 # Sitemap
 Sitemap: ${productionDomain}/sitemap.xml
@@ -68,7 +69,7 @@ fs.writeFileSync(outputPath, robotsTxtContent, 'utf-8');
 
 // oxlint-disable-next-line no-console
 console.log(`Generated robots.txt for stage: ${appStage}`);
-if (appStage === 'prod') {
+if (appStage === PRODUCTION_STAGE) {
   // oxlint-disable-next-line no-console
   console.log(`  Sitemap: ${productionDomain}/sitemap.xml`);
 } else {

@@ -133,23 +133,34 @@ describe('TanstackAwsStack synth lifecycle behavior', () => {
     }
   }, 60_000);
 
-  it('keeps permanent stack retention defaults', () => {
-    const resources = synthesizeResources('main');
+  it('keeps permanent retention defaults for main, prod, and test', () => {
+    for (const stageName of ['main', 'prod', 'test']) {
+      const resources = synthesizeResources(stageName);
+      const s3Buckets = resources.filter((resource) => resource.Type === 'AWS::S3::Bucket');
+      expect(s3Buckets.length).toBeGreaterThan(0);
+      for (const bucket of s3Buckets) {
+        expect(bucket.DeletionPolicy).toBe('Retain');
+        expect(bucket.UpdateReplacePolicy).toBe('Retain');
+      }
 
+      const bucketPolicies = resources.filter(
+        (resource) => resource.Type === 'AWS::S3::BucketPolicy',
+      );
+      expect(bucketPolicies.length).toBeGreaterThan(0);
+      for (const bucketPolicy of bucketPolicies) {
+        expect(bucketPolicy.DeletionPolicy).toBeUndefined();
+        expect(bucketPolicy.UpdateReplacePolicy).toBeUndefined();
+      }
+    }
+  }, 60_000);
+
+  it('marks the dev fallback for full stack cleanup', () => {
+    const resources = synthesizeResources('dev');
     const s3Buckets = resources.filter((resource) => resource.Type === 'AWS::S3::Bucket');
     expect(s3Buckets.length).toBeGreaterThan(0);
     for (const bucket of s3Buckets) {
-      expect(bucket.DeletionPolicy).toBe('Retain');
-      expect(bucket.UpdateReplacePolicy).toBe('Retain');
-    }
-
-    const bucketPolicies = resources.filter(
-      (resource) => resource.Type === 'AWS::S3::BucketPolicy',
-    );
-    expect(bucketPolicies.length).toBeGreaterThan(0);
-    for (const bucketPolicy of bucketPolicies) {
-      expect(bucketPolicy.DeletionPolicy).toBeUndefined();
-      expect(bucketPolicy.UpdateReplacePolicy).toBeUndefined();
+      expect(bucket.DeletionPolicy).toBe('Delete');
+      expect(bucket.UpdateReplacePolicy).toBe('Delete');
     }
   }, 60_000);
 

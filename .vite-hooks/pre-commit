@@ -1,0 +1,1 @@
+vp staged && vpr -r test -- --changed

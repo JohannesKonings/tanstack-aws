@@ -25,8 +25,13 @@ Keep stage normalization and lifecycle behavior centralized so deploy, destroy, 
     - `deploy-prod.yml`: `github.event.inputs.stage` + `--lifecycle permanent`
     - `destroy-feature-on-merge.yml`: `github.event.pull_request.head.ref` + `--lifecycle ephemeral`
     - `cdk-app.yml` diff (via `_reusable-cdk-diff.yml`): `main` + `--lifecycle permanent` (preview of the post-merge `TanstackAwsStack-main` deploy, not the ephemeral feature stack)
-- Treat `main` and `prod` as permanent stages; all other stages are ephemeral.
-- If a branch normalizes to a reserved permanent name, prefix it (for example `feature-main`) so it remains ephemeral.
+- Read lifecycle from `STAGE_CONFIG` in `lib/stage-name.ts`. Do not infer it from a stage-name list.
+- `STAGE_CONFIG` sets `main`, `test`, and `prod` to `permanent`. Branch-derived stages default to `ephemeral`.
+- `dev` is the fallback stage name when no branch and no `APP_STAGE` is set. It is not in `STAGE_CONFIG`, so it is ephemeral.
+- `test` is a permanent stage in the model. Do not add a deploy workflow for it unless that workflow is the task.
+- If a branch normalizes to a configured permanent name, prefix it (for example `feature-main`, `feature-test`) so it remains ephemeral. A git branch selects the `main` stage only; `prod` and `test` are selected from `APP_STAGE`.
+- Stage identity stays on the stage name: stack name, domain prefix, account data, the prod sitemap, and the CloudFront Free plan (`main` and `prod` only, via `usesCloudFrontFreePlan`).
+- Lifecycle drives reserved concurrency, stack cleanup (`RemovalPolicies.destroy` and `BucketAutoDeleteObjects`), removal policy, and whether deleting the stack drops the stage database.
 - In `bin/app.ts`, classify lifecycle and instantiate the stack before applying ephemeral cleanup policies.
 - For ephemeral stages, apply cleanup at app scope with `RemovalPolicies.of(app).destroy()` and `Mixins.of(app).apply(new s3Mixins.BucketAutoDeleteObjects())`.
 - This mirrors `bin/app.ts`, where lifecycle is classified and cleanup mixins are applied at the app level.

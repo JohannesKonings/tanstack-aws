@@ -1,7 +1,10 @@
+import { AuroraWakeProvider } from '@tanstack-aws/aurora/wake';
 // oxlint-disable func-style
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
 import type { TRPCOptionsProxy } from '@trpc/tanstack-react-query';
+import { pingAurora } from '#apps/webapp/aurora-persons/ping.ts';
 import type { TRPCRouter } from '#apps/webapp/integrations/trpc/router';
 import { DevtoolsGate } from '../components/devtools-gate';
 import Header from '../components/Header';
@@ -180,14 +183,17 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const ping = useServerFn(pingAurora);
   return (
     <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        <Header />
-        {children}
+        <AuroraWakeProvider ping={() => ping()}>
+          <Header />
+          {children}
+        </AuroraWakeProvider>
         <DevtoolsGate />
         <Scripts />
       </body>
