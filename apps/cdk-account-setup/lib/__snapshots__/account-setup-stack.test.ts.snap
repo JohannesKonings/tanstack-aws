@@ -1382,7 +1382,8 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         "PreferredMaintenanceWindow": "Sun:03:00-Sun:03:30",
         "ServerlessV2ScalingConfiguration": {
           "MaxCapacity": 4,
-          "MinCapacity": 0.5,
+          "MinCapacity": 0,
+          "SecondsUntilAutoPause": 600,
         },
         "SnapshotIdentifier": "<arn>",
         "StorageEncrypted": true,

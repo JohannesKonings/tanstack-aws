@@ -18,8 +18,10 @@ type SharedAuroraPostgresServerlessV2Props = {
 };
 
 const DEFAULT_DATABASE_NAME = 'tanstackaws';
-const DEFAULT_MIN_CAPACITY = 0.5;
+// Aurora PostgreSQL 18.3+ accepts 0 ACU. 18.6 already does, so the engine stays put.
+const DEFAULT_MIN_CAPACITY = 0;
 const DEFAULT_MAX_CAPACITY = 4;
+const AUTO_PAUSE_AFTER_IDLE = Duration.seconds(600);
 const PREFERRED_MAINTENANCE_WINDOW = 'Sun:03:00-Sun:03:30';
 
 /** Aurora PostgreSQL Serverless v2 cluster, Data API only. Cluster endpoints are unreachable; no direct TCP connections. */
@@ -51,6 +53,9 @@ export class SharedAuroraPostgresServerlessV2 extends Construct {
       allowAllOutbound: true,
     });
 
+    const minCapacity = props.minCapacity ?? DEFAULT_MIN_CAPACITY;
+    const maxCapacity = props.maxCapacity ?? DEFAULT_MAX_CAPACITY;
+
     this.cluster = new rds.DatabaseClusterFromSnapshot(this, 'Cluster', {
       engine: rds.DatabaseClusterEngine.auroraPostgres({
         version: rds.AuroraPostgresEngineVersion.VER_18_6,
@@ -67,8 +72,10 @@ export class SharedAuroraPostgresServerlessV2 extends Construct {
       },
       securityGroups: [clusterSecurityGroup],
       enableDataApi: true,
-      serverlessV2MinCapacity: props.minCapacity ?? DEFAULT_MIN_CAPACITY,
-      serverlessV2MaxCapacity: props.maxCapacity ?? DEFAULT_MAX_CAPACITY,
+      serverlessV2MinCapacity: minCapacity,
+      serverlessV2MaxCapacity: maxCapacity,
+      // SecondsUntilAutoPause is valid only while the minimum is 0 ACU.
+      serverlessV2AutoPauseDuration: minCapacity === 0 ? AUTO_PAUSE_AFTER_IDLE : undefined,
       // deletionProtection: true,
       deletionProtection: false,
       backup: {
