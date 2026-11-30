@@ -517,8 +517,9 @@ describe('WorkloadRegionAccountSetupStack', () => {
       DeletionProtection: false,
       BackupRetentionPeriod: 7,
       ServerlessV2ScalingConfiguration: {
-        MinCapacity: 0.5,
+        MinCapacity: 0,
         MaxCapacity: 4,
+        SecondsUntilAutoPause: 600,
       },
       SnapshotIdentifier: DB_FROM_SNAPSHOT_ARN,
     });
