@@ -68,20 +68,21 @@ The handler retries a call when Aurora reports `DatabaseResumingException` or `r
 
 `DatabaseResumingException` means the Data API cancelled the request because the instance was paused. The statement did not run. [ExecuteStatement](https://docs.aws.amazon.com/rdsdataservice/latest/APIReference/API_ExecuteStatement.html) says the call automatically starts the resume and the caller should try again. Retrying that same command does not repeat a committed write. `createStageDatabaseClient` wraps `RDSDataClient.send`, so `ExecuteStatement`, `BatchExecuteStatement`, `BeginTransaction`, `CommitTransaction`, and `RollbackTransaction` share one retry: 1s, 2s, 4s, then 8s, for about 30 seconds. Drizzle uses that client for every read and write.
 
-Opening either site runs `SELECT 1` once per browser tab, after mount, not during server render and not on a timer. While that ping or a later Data API call is still in flight, the page shows "Waking up the database, please wait". Save and submit buttons stay disabled, with "Waking up the database…" beside them, until the ping succeeds. If the cluster pauses again before a submit, the server retries that statement. The person does not send the form a second time.
+The Aurora persons list, the person detail page, and admin `/db-aurora` render their shell without waiting for Aurora. The browser loads the rows after paint. Opening either site also runs one `SELECT 1` per tab, after mount, and returns as soon as the Data API accepts it or answers `DatabaseResumingException`. That flag, or any Aurora call still in flight after 2 seconds, shows "Waking up the database, please wait" and disables save and submit buttons with "Waking up the database…" beside them. A warm call that finishes sooner does not. The person list and detail queries still retry inside `createStageDatabaseClient` until the rows arrive, so the form is not submitted again.
 
 ```mermaid
 sequenceDiagram
   participant Browser
-  participant Ping as pingStageDatabase
+  participant Ping as probeStageDatabase
   participant Client as createStageDatabaseClient
   participant DataApi as RDS Data API
 
-  Browser->>Ping: once per tab after mount
-  Ping->>Client: SELECT 1
-  Client->>DataApi: ExecuteStatement
-  DataApi-->>Client: DatabaseResumingException
+  Note over Browser: render shell without waiting
+  Browser->>Ping: SELECT 1 after mount
+  Ping->>DataApi: ExecuteStatement
+  DataApi-->>Browser: resumed
   Note over Browser: Waking up the database, please wait
+  Browser->>Client: load persons
   Client->>DataApi: ExecuteStatement again
   DataApi-->>Browser: ready
   Note over Browser: save buttons enable
@@ -135,4 +136,4 @@ These tasks read the deployed workload stack. Set `APP_STAGE` to select a stack 
 | Apply migration SQL                                                                 | `packages/aurora/src/stage-database-drizzle-migrate.ts` |
 | Deploy custom resource and migration hash                                           | `apps/cdk-app/lib/constructs/StageDatabaseLifecycle.ts` |
 | Deploy and seed auto-pause retry                                                    | `packages/aurora/src/aurora-resume.ts`                  |
-| Data API resume retry, page-open ping, and write gate                               | `packages/aurora/src/aurora-wake.ts`                    |
+| Data API resume retry, shell-first page load, resume flag, and write gate           | `packages/aurora/src/aurora-wake.ts`                    |

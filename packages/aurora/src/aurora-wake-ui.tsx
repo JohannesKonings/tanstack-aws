@@ -1,16 +1,8 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   AURORA_WAKE_TOAST,
   type AuroraSession,
-  auroraWaitCount,
+  auroraWakeVisible,
   beginAuroraPing,
   readAuroraAwake,
   releaseAuroraPing,
@@ -37,11 +29,7 @@ const useAuroraRemembered = (): boolean =>
   );
 
 const useAuroraWaiting = (): boolean =>
-  useSyncExternalStore(
-    subscribeAuroraWait,
-    () => auroraWaitCount() > 0,
-    () => false,
-  );
+  useSyncExternalStore(subscribeAuroraWait, auroraWakeVisible, () => false);
 
 /**
  * Pings Aurora once per tab after mount, outside the SSR path.
@@ -52,11 +40,10 @@ export const AuroraWakeProvider = ({
   ping,
 }: {
   children: React.ReactNode;
-  ping: () => Promise<void>;
+  ping: () => Promise<{ resumed: boolean }>;
 }) => {
   const remembered = useAuroraRemembered();
   const waiting = useAuroraWaiting();
-  const [gaveUp, setGaveUp] = useState(false);
   const pingRef = useRef(ping);
 
   useEffect(() => {
@@ -71,25 +58,24 @@ export const AuroraWakeProvider = ({
     if (!beginAuroraPing(storage)) {
       return;
     }
-    void watchAuroraRequest(
-      pingRef.current().then(
-        () => {
+    void watchAuroraRequest(pingRef.current()).then(
+      (result) => {
+        if (!result.resumed) {
           rememberAuroraAwake(storage);
-        },
-        () => {
-          releaseAuroraPing();
-          setGaveUp(true);
-        },
-      ),
+        }
+      },
+      () => {
+        releaseAuroraPing();
+      },
     );
   }, [remembered]);
 
   const readiness = useMemo(
     () => ({
-      ready: remembered || gaveUp,
+      ready: !waiting,
       waking: waiting,
     }),
-    [gaveUp, remembered, waiting],
+    [waiting],
   );
 
   return (

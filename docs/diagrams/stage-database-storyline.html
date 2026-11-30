@@ -232,7 +232,7 @@
     <section class="chapter" id="wake">
       <p class="chapter-kicker">04 · Wake</p>
       <h2>Waking a paused cluster</h2>
-      <p>The browser calls <code>pingStageDatabase</code> once per tab after mount. That sends <code>SELECT 1</code> through <code>createStageDatabaseClient</code>. The RDS Data API answers <code>DatabaseResumingException</code>, the page says the database is waking up, and the client sends <code>ExecuteStatement</code> again. The ready reply enables the save buttons.</p>
+      <p>The browser renders the shell without waiting, then calls <code>probeStageDatabase</code> with <code>SELECT 1</code>. A <code>resumed</code> reply shows the waking toast and disables save buttons. <code>createStageDatabaseClient</code> loads the persons and sends <code>ExecuteStatement</code> again. The ready reply enables the save buttons.</p>
       <div class="frame">
         <iframe title="Waking a paused Aurora cluster" src="./stage-database-wake.html"></iframe>
       </div>

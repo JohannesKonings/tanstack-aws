@@ -6,7 +6,11 @@ import {
   createStageDatabaseClient,
   genderEnum,
 } from '@tanstack-aws/aurora';
-import { watchAuroraRequest } from '@tanstack-aws/aurora/aurora-wake';
+import {
+  auroraQueryEnabled,
+  watchAuroraRequest,
+  withAuroraResumeScope,
+} from '@tanstack-aws/aurora/aurora-wake';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { readAuroraPersonDetail, readAuroraPersonList } from './aurora-persons.ts';
@@ -44,12 +48,14 @@ export const auroraPersonDetailQueryKey = (personId: string) =>
 export const auroraPersonQueryStaleTime = 30_000;
 
 export const auroraPersonListQuery = <T>(queryFn: () => Promise<T>) => ({
+  enabled: auroraQueryEnabled(typeof window === 'undefined'),
   queryFn: () => watchAuroraRequest(queryFn()),
   queryKey: auroraPersonListQueryKey,
   staleTime: auroraPersonQueryStaleTime,
 });
 
 export const auroraPersonDetailQuery = <T>(personId: string, queryFn: () => Promise<T>) => ({
+  enabled: auroraQueryEnabled(typeof window === 'undefined'),
   queryFn: () => watchAuroraRequest(queryFn()),
   queryKey: auroraPersonDetailQueryKey(personId),
   staleTime: auroraPersonQueryStaleTime,
@@ -62,38 +68,11 @@ const personIdInput = z.object({
 const configurationError = (error: unknown) => error instanceof AuroraConfigurationError;
 
 export const getAuroraPersonList = createServerFn({ method: 'GET' }).handler(async () => {
-  try {
-    const rows = await readAuroraPersonList(createStageDatabaseClient(), process.env);
-    return {
-      persons: rows.map((row) => auroraPersonListView.parse(row)),
-      status: 'ready' as const,
-    };
-  } catch (error) {
-    if (configurationError(error)) {
-      return { status: 'configuration-error' as const };
-    }
-    throw error;
-  }
-});
-
-export const getAuroraPersonDetail = createServerFn({ method: 'GET' })
-  .validator((input: { personId: string }) => personIdInput.parse(input))
-  .handler(async ({ data }) => {
+  const { result, resumed } = await withAuroraResumeScope(async () => {
     try {
-      const detail = await readAuroraPersonDetail(
-        createStageDatabaseClient(),
-        process.env,
-        data.personId,
-      );
-      if (!detail.person) {
-        return { status: 'missing' as const };
-      }
+      const rows = await readAuroraPersonList(createStageDatabaseClient(), process.env);
       return {
-        addresses: detail.addresses.map((row) => auroraAddressView.parse(row)),
-        bankAccounts: detail.bankAccounts.map((row) => auroraBankAccountView.parse(row)),
-        contacts: detail.contacts.map((row) => auroraContactView.parse(row)),
-        employments: detail.employments.map((row) => auroraEmploymentView.parse(row)),
-        person: auroraPersonDetailView.parse(detail.person),
+        persons: rows.map((row) => auroraPersonListView.parse(row)),
         status: 'ready' as const,
       };
     } catch (error) {
@@ -102,6 +81,39 @@ export const getAuroraPersonDetail = createServerFn({ method: 'GET' })
       }
       throw error;
     }
+  });
+  return { ...result, resumed };
+});
+
+export const getAuroraPersonDetail = createServerFn({ method: 'GET' })
+  .validator((input: { personId: string }) => personIdInput.parse(input))
+  .handler(async ({ data }) => {
+    const { result, resumed } = await withAuroraResumeScope(async () => {
+      try {
+        const detail = await readAuroraPersonDetail(
+          createStageDatabaseClient(),
+          process.env,
+          data.personId,
+        );
+        if (!detail.person) {
+          return { status: 'missing' as const };
+        }
+        return {
+          addresses: detail.addresses.map((row) => auroraAddressView.parse(row)),
+          bankAccounts: detail.bankAccounts.map((row) => auroraBankAccountView.parse(row)),
+          contacts: detail.contacts.map((row) => auroraContactView.parse(row)),
+          employments: detail.employments.map((row) => auroraEmploymentView.parse(row)),
+          person: auroraPersonDetailView.parse(detail.person),
+          status: 'ready' as const,
+        };
+      } catch (error) {
+        if (configurationError(error)) {
+          return { status: 'configuration-error' as const };
+        }
+        throw error;
+      }
+    });
+    return { ...result, resumed };
   });
 
 const genderSchema = z.enum(genderEnum.enumValues);

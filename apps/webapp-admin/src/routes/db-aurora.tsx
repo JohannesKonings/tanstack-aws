@@ -1,5 +1,9 @@
 import { AuroraConfigurationError, createStageDatabaseClient } from '@tanstack-aws/aurora';
-import { watchAuroraRequest } from '@tanstack-aws/aurora/aurora-wake';
+import {
+  auroraQueryEnabled,
+  watchAuroraRequest,
+  withAuroraResumeScope,
+} from '@tanstack-aws/aurora/aurora-wake';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
@@ -11,15 +15,18 @@ import {
 const stageDatabaseCountsKey = ['db-aurora', 'counts'] as const;
 
 const getStageDatabaseCounts = createServerFn({ method: 'GET' }).handler(async () => {
-  try {
-    const counts = await countStageDatabaseTables(createStageDatabaseClient(), process.env);
-    return { counts, status: 'ready' as const };
-  } catch (error) {
-    if (error instanceof AuroraConfigurationError) {
-      return { status: 'configuration-error' as const };
+  const { result, resumed } = await withAuroraResumeScope(async () => {
+    try {
+      const counts = await countStageDatabaseTables(createStageDatabaseClient(), process.env);
+      return { counts, status: 'ready' as const };
+    } catch (error) {
+      if (error instanceof AuroraConfigurationError) {
+        return { status: 'configuration-error' as const };
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
+  return { ...result, resumed };
 });
 
 export const Route = createFileRoute('/db-aurora')({
@@ -37,6 +44,7 @@ const countLabels = [
 function DbAuroraPage() {
   const getCounts = useServerFn(getStageDatabaseCounts);
   const countsQuery = useQuery({
+    enabled: auroraQueryEnabled(typeof window === 'undefined'),
     queryFn: () => watchAuroraRequest(getCounts()),
     queryKey: stageDatabaseCountsKey,
   });
