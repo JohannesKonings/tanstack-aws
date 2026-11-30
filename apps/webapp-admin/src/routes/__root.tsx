@@ -10,6 +10,7 @@ import {
 import { useServerFn } from '@tanstack/react-start';
 import type { ReactNode } from 'react';
 import { pingAurora } from '#apps/webapp-admin/db-aurora/ping.ts';
+import { DevtoolsGate } from '../components/devtools-gate';
 import appCss from '#apps/webapp-admin/styles.css?url';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -65,6 +66,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           </header>
           {children}
         </AuroraWakeProvider>
+        <DevtoolsGate />
         <Scripts />
       </body>
     </html>

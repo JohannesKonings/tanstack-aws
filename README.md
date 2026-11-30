@@ -63,16 +63,17 @@ The poster is [Stages and lifecycles](./docs/diagrams/stages-and-lifecycles.html
 
 ## TanStack Start
 
-Deploys a TanStack Start application on AWS using a serverless architecture with streaming support.
+Two TanStack Start apps share one workload stack (`TanstackAwsStack-<stage>`). Each app has its own CloudFront distribution and private S3 bucket for `/assets/*`. On `prod`, DNS is `tanstack-aws-examples.com` and `admin.tanstack-aws-examples.com`.
 
-**Architecture:**
+**Webapp.** CloudFront’s default behavior is an API Gateway REST API with response streaming, in front of a Lambda event function (Node.js 26.x, 2048 MB, `index.handler`). On `main` and `prod` that distribution keeps the console-managed WAF WebACL. The function serves SSR, TanStack DB sync (`/api/persons-stream`), and TanChat.
 
-- **Lambda** (Node.js 24.x) - Runs server-side rendering via Nitro
-- **API Gateway** (REST API) - HTTP endpoint with response streaming
-- **CloudFront** - CDN for global distribution
-- **S3** - Static assets (JS, CSS, images)
+![Webapp runtime architecture](./docs/posters/tanstack-webapp-architecture.png)
 
-![architecture](./docs/architecture.drawio.svg)
+**Webapp admin.** CloudFront’s default behavior is the Lambda web function endpoint (Node.js 26.x, IAM auth). CloudFront signs with origin access control (SigV4 `always-amz-auth`). This distribution has no WebACL, because a pricing-plan WebACL can attach to only one distribution. The admin UI reads Aurora stage-database counts. Its role is limited to the Aurora Data API, the database secret, and the account key. The endpoint caps concurrent environments and request rate by stage.
+
+![Webapp admin runtime architecture](./docs/posters/tanstack-webapp-admin-architecture.png)
+
+Shared data (DynamoDB Todos, Persons, and Events, the Persons stream processor, and the stage Aurora database) is created once in the stack. See [Stage database lifecycle and migrations](./docs/stage-database.md).
 
 ## TanStack DB
 
@@ -91,7 +92,7 @@ Demonstrates TanStack DB as a client-first database synced to DynamoDB on AWS.
 - Single-table design with composite keys (`pk`/`sk`)
 - GSI for listing all persons
 
-![architecture tanstack db](./docs/tanstack-db-architecture.drawio.svg)
+![TanStack DB and DynamoDB](./docs/posters/tanstack-db-architecture.png)
 
 ## TanStack AI
 
@@ -105,4 +106,4 @@ Chat UI powered by TanStack AI with Amazon Bedrock (streaming, tools, optional d
 - **Tools** - Server-side tools (e.g. getGuitars, recommendGuitar) with agent loop
 - **Budget** - Optional daily spend check via Bedrock Budget API
 
-The same Lambda and API Gateway serve SSR, DB sync (SSE), and AI chat.
+The public webapp’s Lambda and API Gateway serve SSR, DB sync (SSE), and AI chat.

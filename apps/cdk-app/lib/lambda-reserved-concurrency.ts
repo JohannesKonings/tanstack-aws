@@ -24,3 +24,37 @@ export const reservedConcurrentExecutionsForStage = (
   resolveStageLifecycle(appStage) === 'ephemeral'
     ? EPHEMERAL_RESERVED_CONCURRENT_EXECUTIONS
     : permanentReservedConcurrentExecutions;
+
+/**
+ * Smallest positive WebFunction `rateLimit`. The service rejects the ephemeral
+ * concurrency value 5. Accepted rates are 0, 100–1000 by 100, and 2000–10000 by 1000.
+ */
+export const EPHEMERAL_WEB_FUNCTION_RATE_LIMIT = 100;
+
+/**
+ * Permanent admin endpoint rate cap. Twenty times the ephemeral cap, the same
+ * ratio as reserved concurrency 5 → 100.
+ */
+export const PERMANENT_WEB_FUNCTION_RATE_LIMIT = 2_000;
+
+const WEB_FUNCTION_MIN_ENVIRONMENTS = 2;
+
+/** Endpoint environment cap. Matches the event function's reserved concurrency, and is at least 2. */
+export const webFunctionMaxEnvironmentsForStage = (appStage: string): number => {
+  const maxEnvironments = reservedConcurrentExecutionsForStage(
+    appStage,
+    WEBAPP_SERVER_RESERVED_CONCURRENT_EXECUTIONS,
+  );
+  if (maxEnvironments < WEB_FUNCTION_MIN_ENVIRONMENTS) {
+    throw new Error(
+      `WebFunction maxEnvironments must be at least ${WEB_FUNCTION_MIN_ENVIRONMENTS.toString()}, received ${maxEnvironments.toString()}`,
+    );
+  }
+  return maxEnvironments;
+};
+
+/** Endpoint request-rate cap. Ephemeral stages use the smallest positive rate the service accepts. */
+export const webFunctionRateLimitForStage = (appStage: string): number =>
+  resolveStageLifecycle(appStage) === 'ephemeral'
+    ? EPHEMERAL_WEB_FUNCTION_RATE_LIMIT
+    : PERMANENT_WEB_FUNCTION_RATE_LIMIT;

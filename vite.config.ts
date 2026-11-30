@@ -39,10 +39,29 @@ export default defineWorkspaceConfig({
         cache: false,
         command: 'node tooling/docs-diagrams/cli.ts index',
       },
+      // APP_STAGE changes public/robots.txt. File tracking does not see env reads.
+      'generate:robots': {
+        command: 'node scripts/generate-robots-txt.ts',
+        cache: {
+          env: ['APP_STAGE'],
+        },
+      },
+      // Cached. Runs robots, the webapp build, then asset sync.
+      'webapp:build': {
+        command: 'vp build apps/webapp && node scripts/sync-public-assets.ts',
+        dependsOn: ['generate:robots'],
+      },
+      // index.js is the Lambda Web Function entry. The server package.json marks that output as ESM.
+      'webapp-admin:build': {
+        command:
+          'vp build apps/webapp-admin && node scripts/sync-public-assets.ts apps/webapp-admin/.output/public/assets && node apps/webapp-admin/scripts/install-lambda-web-entry.js',
+      },
       // cache: false keeps AWS credential env vars. Cached package scripts drop them.
+      // Both webapp builds run first and keep their own cache.
       'cdk:app': {
         cache: false,
         command: 'vp -C apps/cdk-app exec -- varlock run -- cdk',
+        dependsOn: ['webapp:build', 'webapp-admin:build'],
       },
       'cdk:account': {
         cache: false,
@@ -155,6 +174,7 @@ export default defineWorkspaceConfig({
       'apps/webapp-admin/src/routeTree.gen.ts',
       '.agents/skills/diagram-design/**',
       'docs/diagrams/**',
+      'docs/posters/**',
     ],
     singleQuote: true,
     experimentalSortImports: {

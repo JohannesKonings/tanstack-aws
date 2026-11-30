@@ -1,35 +1,52 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { createCdkApp } from './cdk-app.ts';
-import { repoPath } from './repo-root.ts';
-import { TanstackAwsStack } from './tanstack-aws.ts';
-
-const ensureAssetDir = (relativePath: string): void => {
-  const directory = repoPath(relativePath);
-  mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'placeholder.txt'), 'placeholder');
-};
+import { webFunctionNameWithStage } from './constructs/WebappServerWebFunction.ts';
+import { synthesizeWorkloadStack } from './testing/synthesize-workload-stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
-const synthesizeWorkloadStack = (): unknown => {
-  for (const assetPath of [
-    '.output/server',
-    '.output/public',
-    'apps/webapp-admin/.output/server',
-    'apps/webapp-admin/.output/public',
-  ]) {
-    ensureAssetDir(assetPath);
+const synthesizeFeatureStack = (): unknown => synthesizeWorkloadStack('feature-checkout');
+
+const webFunctionName = (template: unknown): string => {
+  if (!isRecord(template) || !isRecord(template.Resources)) {
+    throw new Error('Synthesized template has no Resources');
   }
 
-  const app = createCdkApp();
-  const stack = new TanstackAwsStack(app, 'TanstackAwsStack-feature-checkout', {
-    appStage: 'feature-checkout',
-    env: { account: '123456789012', region: 'us-east-2' },
-  });
-  return app.synth().getStackByName(stack.stackName).template;
+  for (const resource of Object.values(template.Resources)) {
+    if (!isRecord(resource) || resource.Type !== 'AWS::Lambda::WebFunction') {
+      continue;
+    }
+    if (!isRecord(resource.Properties) || typeof resource.Properties.FunctionName !== 'string') {
+      throw new Error('Web function is missing FunctionName');
+    }
+    return resource.Properties.FunctionName;
+  }
+
+  throw new Error('Synthesized template has no web function');
+};
+
+const environmentVariables = (
+  resource: Record<string, unknown>,
+): Record<string, unknown> | undefined => {
+  if (!isRecord(resource.Properties)) {
+    return undefined;
+  }
+
+  if (resource.Type === 'AWS::Lambda::Function') {
+    const environment = resource.Properties.Environment;
+    if (isRecord(environment) && isRecord(environment.Variables)) {
+      return environment.Variables;
+    }
+  }
+
+  if (resource.Type === 'AWS::Lambda::WebFunctionRevision') {
+    const serviceConfig = resource.Properties.ServiceConfig;
+    if (isRecord(serviceConfig) && isRecord(serviceConfig.EnvironmentVariables)) {
+      return serviceConfig.EnvironmentVariables;
+    }
+  }
+
+  return undefined;
 };
 
 const auroraEnvironments = (template: unknown): Record<string, unknown>[] => {
@@ -39,21 +56,14 @@ const auroraEnvironments = (template: unknown): Record<string, unknown>[] => {
 
   const environments: Record<string, unknown>[] = [];
   for (const resource of Object.values(template.Resources)) {
-    if (
-      !isRecord(resource) ||
-      resource.Type !== 'AWS::Lambda::Function' ||
-      !isRecord(resource.Properties)
-    ) {
+    if (!isRecord(resource)) {
       continue;
     }
-    const environment = resource.Properties.Environment;
-    if (!isRecord(environment) || !isRecord(environment.Variables)) {
+    const variables = environmentVariables(resource);
+    if (!variables || !('AURORA_CLUSTER_ARN' in variables)) {
       continue;
     }
-    if (!('AURORA_CLUSTER_ARN' in environment.Variables)) {
-      continue;
-    }
-    environments.push(environment.Variables);
+    environments.push(variables);
   }
   return environments;
 };
@@ -71,7 +81,7 @@ const outputValue = (template: unknown, name: string): unknown => {
 
 describe('Workload stack stage database', () => {
   it('gives both workload frontends the stage database connection and exports it', () => {
-    const template = synthesizeWorkloadStack();
+    const template = synthesizeFeatureStack();
     const environments = auroraEnvironments(template);
 
     expect(environments).toHaveLength(2);
@@ -84,4 +94,24 @@ describe('Workload stack stage database', () => {
     expect(outputValue(template, 'AuroraDatabaseName')).toBe('feature_checkout');
     expect(outputValue(template, 'AuroraSchema')).toBe('default');
   }, 180_000);
+
+  it('names the web function with the stage, like the event function stack prefix', () => {
+    expect(webFunctionName(synthesizeFeatureStack())).toBe(
+      'TanstackAwsStack-feature-checkout-webapp-admin',
+    );
+  }, 180_000);
+
+  it('keeps a different suffix off the admin web function name', () => {
+    const stackName = 'TanstackAwsStack-feature-checkout';
+    const adminName = 'TanstackAwsStack-feature-checkout-webapp-admin';
+
+    expect(webFunctionNameWithStage(stackName, '-webapp-admin')).toBe(adminName);
+    expect(webFunctionNameWithStage(stackName, '-reports')).toBe(
+      'TanstackAwsStack-feature-checkout-reports',
+    );
+    expect(webFunctionNameWithStage(stackName, '-reports')).not.toBe(adminName);
+    expect(webFunctionNameWithStage('T'.repeat(80), '-webapp-admin').length).toBeLessThanOrEqual(
+      64,
+    );
+  });
 });

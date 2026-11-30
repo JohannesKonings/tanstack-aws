@@ -59,7 +59,7 @@ Per-stage data resources shared by all workload webapps — DynamoDB tables, a *
 _Avoid_: per-app database, duplicated tables, isolated data layer
 
 **Workload frontend**:
-Per-webapp edge and compute resources — Lambda, API Gateway, CloudFront distribution, and S3 assets bucket. Each **Webapp** and **Webapp admin** gets its own **Workload frontend**; data is shared via **Shared workload data**.
+Per-webapp edge and compute resources. The public **Webapp** frontend is Lambda, API Gateway, a CloudFront distribution, and an S3 assets bucket. **Webapp admin** is a CloudFront distribution, an S3 assets bucket, and a Lambda web function (origin access control, IAM auth) with no API Gateway. Each app gets its own **Workload frontend**; data is shared via **Shared workload data**.
 _Avoid_: shared Lambda, path-prefix routing on one distribution, monolith frontend
 
 **Deployment unit**:

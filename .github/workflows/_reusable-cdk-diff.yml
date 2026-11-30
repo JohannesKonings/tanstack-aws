@@ -54,7 +54,7 @@ jobs:
 
       - name: Build apps
         if: inputs.build_apps
-        run: vpr build && vp run webapp-admin:build
+        run: vpr webapp:build && vp run webapp-admin:build
 
       - name: Resolve stage name
         if: inputs.stage_source != ''

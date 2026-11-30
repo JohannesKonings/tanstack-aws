@@ -9,6 +9,7 @@ import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite-plus';
 import { webappServerOutputs } from '../../apps/cdk-app/lib/webapp-server-environment.ts';
 import { WORKLOAD_REGION } from '../../lib/workload-region.ts';
+import { routerCoreSerovalCompat } from '../../tooling/vite/router-core-seroval-compat.ts';
 
 const isVitest = Boolean(process.env.VITEST);
 const packageRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -27,8 +28,11 @@ export default defineConfig({
     : [
         cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
         devtools({
-          removeDevtoolsOnBuild: true,
+          // Ship the devtools shell in production. DevtoolsGate mounts it only
+          // when the `devtools` query param asks for it.
+          removeDevtoolsOnBuild: false,
         }),
+        routerCoreSerovalCompat(),
         nitro({
           awsLambda: { streaming: true },
           preset: 'aws-lambda',

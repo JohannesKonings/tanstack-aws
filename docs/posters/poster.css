@@ -1,0 +1,249 @@
+/* Dark AWS architecture poster (Luxford-style).
+   Layout (left/top/width/height of groups) is per diagram.
+   Visual language is shared. Canvas is fixed: 1360×1456 CSS px.
+   Render PNG: headless Chrome, --force-device-scale-factor=1.8 --window-size=1360,1456
+   Fonts: Inter, Figtree, DM Sans (system/google). Official AWS Architecture Icons only.
+*/
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  width: 1360px;
+  height: 1456px;
+  background: #08090b;
+  color: #e8eaed;
+  font-family: Inter, "DM Sans", sans-serif;
+  position: relative;
+  overflow: hidden;
+}
+
+.title {
+  position: absolute;
+  left: 44px; top: 30px;
+  font-family: Figtree, Inter, sans-serif;
+  font-weight: 800;
+  font-size: 40px;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.subtitle {
+  position: absolute;
+  left: 46px; top: 86px;
+  font-size: 17px;
+  color: #a3a8b0;
+}
+.pill {
+  position: absolute;
+  right: 30px; top: 36px;
+  border: 1.5px solid #3a3f47;
+  border-radius: 22px;
+  padding: 9px 18px;
+  font-size: 14px;
+  color: #9aa0a8;
+  font-weight: 600;
+}
+.pill b { color: #d6d9de; }
+
+.muted { color: #9aa0a8; font-size: 13px; }
+.edge-lbl {
+  position: absolute;
+  font-size: 11px;
+  color: #7d838c;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+
+.cloud {
+  position: absolute;
+  border: 1.5px solid #c9ccd1;
+  border-radius: 10px;
+}
+.cloudlbl {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.cloudlbl img { width: 32px; height: 32px; border-radius: 3px; }
+.cloudlbl b { font-weight: 700; color: #fff; }
+
+.region {
+  position: absolute;
+  border: 1.6px dashed #14b8a6;
+  border-radius: 6px;
+}
+.regionlbl {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.regionlbl img { width: 28px; height: 28px; }
+.regionlbl b { color: #2dd4bf; font-weight: 700; font-size: 14px; }
+
+.browser {
+  position: absolute;
+  border: 1.6px dashed #6b8cbf;
+  border-radius: 12px;
+}
+.browserlbl {
+  position: absolute;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8fb4e8;
+}
+
+.lam {
+  position: absolute;
+  border: 1.4px solid #ff990055;
+  border-radius: 10px;
+  background: #0c0e12;
+}
+.lamlbl {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffb84d;
+}
+.lamlbl img { width: 22px; height: 22px; }
+
+.card {
+  position: absolute;
+  width: 210px;
+  height: 92px;
+  background: #121419;
+  border: 1.6px solid var(--c);
+  border-radius: 10px;
+  box-shadow:
+    0 0 16px -2px color-mix(in srgb, var(--c) 55%, transparent),
+    inset 0 0 12px -6px color-mix(in srgb, var(--c) 40%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 11px;
+}
+.actorcard { width: 190px; background: #101216; }
+.codecard { width: 210px; }
+.icon { width: 40px; height: 40px; border-radius: 4px; flex: none; }
+.icon.actor { border-radius: 0; }
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  flex: none;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+.t { font-weight: 700; font-size: 13.5px; color: #fff; line-height: 1.25; }
+.s { font-size: 10.6px; color: #a9aeb6; line-height: 1.35; margin-top: 3px; }
+.chip {
+  position: absolute;
+  right: 7px; top: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0b0d10;
+  background: var(--c, #cfd3d8);
+  border-radius: 8px;
+  padding: 1px 6px;
+  opacity: .9;
+}
+.key { position: absolute; font-size: 11.5px; color: #8a9099; }
+.key .chip { position: static; display: inline-block; margin-right: 6px; background: #cfd3d8; }
+.card .chip { background: var(--c); }
+
+.keys {
+  position: absolute;
+  background: #121419;
+  border: 1.4px solid #7C8CFF66;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 0 16px -2px color-mix(in srgb, #7C8CFF 40%, transparent);
+}
+.keys h3 { font-size: 13px; color: #fff; margin-bottom: 8px; }
+.keys .k {
+  font-size: 11px;
+  color: #a9aeb6;
+  line-height: 1.45;
+  font-family: ui-monospace, Menlo, monospace;
+}
+.keys .h {
+  color: #c4c8ce;
+  font-weight: 700;
+  margin-top: 8px;
+  margin-bottom: 3px;
+  font-family: Inter, sans-serif;
+  font-size: 11.5px;
+}
+
+svg.ov { position: absolute; left: 0; top: 0; pointer-events: none; }
+.edge { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+.glow { stroke-width: 7; opacity: .35; filter: url(#blur); }
+.bt {
+  fill: #0b0d10;
+  font-family: Inter, sans-serif;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.iac {
+  position: absolute;
+  height: 62px;
+  background: #111317;
+  border: 1px solid #2a2e35;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+.iac img { width: 30px; height: 30px; border-radius: 3px; }
+.iac .t { font-size: 14px; }
+.iac .s { font-size: 11.5px; margin-top: 2px; }
+
+.sep {
+  position: absolute;
+  left: 44px;
+  width: 1272px;
+  border-top: 1px solid #2a2e35;
+}
+.how {
+  position: absolute;
+  left: 44px;
+  font-family: Figtree, Inter, sans-serif;
+  font-size: 24px;
+  font-weight: 800;
+  color: #fff;
+}
+.cols {
+  position: absolute;
+  left: 44px;
+  width: 1272px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 48px;
+}
+.li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #0b0d10;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-shadow: 0 0 12px -1px color-mix(in srgb, var(--c) 70%, transparent);
+  margin-top: 2px;
+}
+.lt { font-weight: 700; font-size: 14.5px; }
+.ls { font-size: 12.6px; color: #c4c8ce; margin-top: 3px; }

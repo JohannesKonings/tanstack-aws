@@ -39,7 +39,7 @@ jobs:
             - args: ['--frozen-lockfile']
 
       - name: Build
-        run: vpr build && vp run webapp-admin:build
+        run: vpr webapp:build && vp run webapp-admin:build
 
       - name: Resolve stage name
         id: resolve-stage
@@ -71,9 +71,9 @@ jobs:
         run: |
           STACK_NAME="TanstackAwsStack-${APP_STAGE}"
           if [ -d ".output/server" ] && [ -d ".output/public" ] && [ -d "apps/webapp-admin/.output/server" ] && [ -d "apps/webapp-admin/.output/public" ]; then
-            echo "Build artifacts found in .output/ and apps/webapp-admin/.output/"
+            echo "Build artifacts found in .output/ and apps/webapp-admin/"
           else
-            echo "Build artifacts are missing from .output/ or apps/webapp-admin/.output/; destroy may fail during synth."
+            echo "Build artifacts are missing from .output/ or apps/webapp-admin/; destroy may fail during synth."
           fi
           echo "Destroying stack: ${STACK_NAME}"
 
