@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="docs-diagram:source" content="docs/stages-and-lifecycles.md" />
+  <meta name="docs-diagram:mermaid" content="sha256:431308bc1c3de04d" />
+  <title>Stages and lifecycles</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1360px; width: 100%; min-width: 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+
+    html.embed body {
+      min-height: 0;
+      display: block;
+      padding: 1.25rem 1.25rem 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Nested · Stages and lifecycles</p>
+    <h1>Stages sit inside a lifecycle</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="stages-lifecycles-title stages-lifecycles-desc">
+        <title id="stages-lifecycles-title">Stages and lifecycles</title>
+        <desc id="stages-lifecycles-desc">Branch stages and dev sit in the ephemeral lifecycle, which reserves 5 concurrent executions, deletes resources, and drops the stage database. test, main, and prod sit in the permanent lifecycle, which reserves 100 and 10 concurrent executions, retains resources, and keeps the stage database.</desc>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Ephemeral ring. Default for names absent from STAGE_CONFIG. -->
+        <rect x="40" y="48" width="584" height="624" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.45)" stroke-width="1"/>
+        <rect x="56" y="40" width="112" height="16" fill="#f5f5f5"/>
+        <text x="64" y="52" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">EPHEMERAL</text>
+
+        <!-- Permanent ring. The one configured lifecycle. Coral is the focal stroke. -->
+        <rect x="656" y="48" width="584" height="624" rx="8" fill="rgba(191,69,32,0.06)" stroke="#bf4520" stroke-width="1.5"/>
+        <rect x="672" y="40" width="112" height="16" fill="#f5f5f5"/>
+        <text x="680" y="52" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">PERMANENT</text>
+
+        <!-- Ephemeral stages -->
+        <rect x="172" y="172" width="320" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="172" y="172" width="320" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="332" y="202" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">branch-*</text>
+
+        <rect x="172" y="244" width="320" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="172" y="244" width="320" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="332" y="274" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">dev</text>
+
+        <!-- Ephemeral controls. One node: the three settings travel together. -->
+        <rect x="172" y="400" width="320" height="168" rx="6" fill="#f5f5f5"/>
+        <rect x="172" y="400" width="320" height="168" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="332" y="436" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Lifecycle controls</text>
+        <text x="332" y="464" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">reserved concurrency 5</text>
+        <text x="332" y="488" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">removal policy Delete</text>
+        <text x="332" y="512" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">drop stage database</text>
+
+        <!-- Permanent stages -->
+        <rect x="788" y="136" width="320" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="788" y="136" width="320" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="948" y="166" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">test</text>
+
+        <rect x="788" y="208" width="320" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="788" y="208" width="320" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="948" y="238" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">main</text>
+
+        <rect x="788" y="280" width="320" height="48" rx="6" fill="#f5f5f5"/>
+        <rect x="788" y="280" width="320" height="48" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="948" y="310" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">prod</text>
+
+        <!-- Permanent controls -->
+        <rect x="788" y="400" width="320" height="168" rx="6" fill="#f5f5f5"/>
+        <rect x="788" y="400" width="320" height="168" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="948" y="436" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Lifecycle controls</text>
+        <text x="948" y="464" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">reserved concurrency 100 and 10</text>
+        <text x="948" y="488" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">removal policy Retain</text>
+        <text x="948" y="512" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">keep stage database</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

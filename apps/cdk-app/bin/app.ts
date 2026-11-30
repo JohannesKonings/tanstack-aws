@@ -39,6 +39,8 @@ const appStage = resolveStageName(stageSource, {
   fallbackStage: 'dev',
   lifecycle: 'permanent',
 });
+// Lifecycle is read from STAGE_CONFIG. `dev` and branch stages are ephemeral,
+// so cleanup below destroys the stack. Permanent stages keep Retain.
 const appLifecycle = resolveStageLifecycle(appStage);
 
 // oxlint-disable-next-line no-console
