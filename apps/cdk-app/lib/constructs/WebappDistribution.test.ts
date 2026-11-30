@@ -87,7 +87,7 @@ const synthesizeDistribution = (appStage: string, attachProtectedWebAcl?: boolea
     assetsBucket,
     ...(attachProtectedWebAcl === undefined ? {} : { attachProtectedWebAcl }),
     description: `tanstack-aws Webapp (${appStage})`,
-    webappServerApi,
+    server: { kind: 'api', api: webappServerApi },
   });
 
   return app.synth().getStackByName(stack.stackName).template;
@@ -137,7 +137,7 @@ describe('WebappDistribution web function origin', () => {
       appStage: 'dev',
       assetsBucket,
       description: 'tanstack-aws Webapp (dev)',
-      webappWebFunction,
+      server: { kind: 'web', fn: webappWebFunction },
     });
 
     const template = app.synth().getStackByName(stack.stackName).template;
@@ -161,6 +161,12 @@ describe('WebappDistribution web function origin', () => {
     const resourcePolicy = Object.values(resources).find((resource) => {
       return isRecord(resource) && resource.Type === 'AWS::Lambda::ResourcePolicy';
     });
+    const distributionLogicalId = Object.keys(resources).find((logicalId) => {
+      const resource = resources[logicalId];
+      return isRecord(resource) && resource.Type === 'AWS::CloudFront::Distribution';
+    });
+    expect(distributionLogicalId).toBeDefined();
+
     expect(resourcePolicy).toEqual(
       expect.objectContaining({
         Properties: expect.objectContaining({
@@ -169,6 +175,21 @@ describe('WebappDistribution web function origin', () => {
               expect.objectContaining({
                 Action: 'lambda:InvokeWebFunctionEndpoint',
                 Principal: { Service: 'cloudfront.amazonaws.com' },
+                Condition: {
+                  ArnLike: {
+                    'AWS:SourceArn': {
+                      'Fn::Join': [
+                        '',
+                        [
+                          'arn:',
+                          { Ref: 'AWS::Partition' },
+                          ':cloudfront::123456789012:distribution/',
+                          { Ref: distributionLogicalId },
+                        ],
+                      ],
+                    },
+                  },
+                },
               }),
             ]),
           }),

@@ -1,4 +1,4 @@
-/** Runtime architecture poster for tanstack-aws. Layout is in this file; look is poster.css. */
+/** Webapp runtime poster. Layout is in this file; look is poster.css. */
 import path from 'node:path';
 import { card, type Edge, icon, type LegendItem, type Node, page, root } from './posterlib.ts';
 
@@ -6,21 +6,11 @@ const nodes: Node[] = [
   [
     'u1',
     20,
-    330,
+    400,
     'Res_User_48_Dark.svg',
     'Webapp visitor',
     'Browser · tanstack-aws-examples.com (prod)',
     '#F5C542',
-    'actor',
-  ],
-  [
-    'u2',
-    20,
-    470,
-    'Res_Authenticated-User_48_Dark.svg',
-    'Admin user',
-    'Browser · admin.tanstack-aws-examples.com (prod)',
-    '#FFA45C',
     'actor',
   ],
   [
@@ -29,7 +19,7 @@ const nodes: Node[] = [
     222,
     'Arch_AWS-WAF_64.svg',
     'AWS WAF',
-    'Console-managed WebACL · public app on main/prod',
+    'Console-managed WebACL · main and prod',
     '#FF5C7A',
     'aws',
   ],
@@ -39,10 +29,9 @@ const nodes: Node[] = [
     400,
     'Arch_Amazon-CloudFront_64.svg',
     'Amazon CloudFront',
-    'One distribution per app · HTTP/3',
+    'HTTP/3 · uncached default behavior',
     '#A27BFF',
     'aws',
-    true,
   ],
   [
     's3',
@@ -53,7 +42,6 @@ const nodes: Node[] = [
     'Private assets bucket · /assets/* via OAC',
     '#8BD450',
     'aws',
-    true,
   ],
   [
     'apigw',
@@ -64,7 +52,6 @@ const nodes: Node[] = [
     'Regional REST API · response streaming',
     '#C08BFF',
     'aws',
-    true,
   ],
   [
     'ssr',
@@ -72,10 +59,9 @@ const nodes: Node[] = [
     400,
     'Arch_AWS-Lambda_64.svg',
     'AWS Lambda',
-    'TanStack Start SSR · Node.js 26.x · 2048 MB',
+    'Event function · Node.js 26.x · 2048 MB',
     '#FF9900',
     'aws',
-    true,
   ],
   [
     'bedrock',
@@ -83,7 +69,7 @@ const nodes: Node[] = [
     228,
     'Arch_Amazon-Bedrock_64.svg',
     'Amazon Bedrock',
-    'Nova Pro · ConverseStream (TanChat demo)',
+    'Nova Pro · ConverseStream (TanChat)',
     '#2EE6A8',
     'aws',
   ],
@@ -140,8 +126,7 @@ const nodes: Node[] = [
 ];
 
 const colors = new Map<string, string>([
-  ['1A', '#F5C542'],
-  ['1B', '#FFA45C'],
+  ['1', '#F5C542'],
   ['2', '#FF5C7A'],
   ['3', '#8BD450'],
   ['4', '#B48CFF'],
@@ -155,40 +140,8 @@ const colors = new Map<string, string>([
 ]);
 
 const edges: Edge[] = [
-  [
-    '1A',
-    [
-      [210, 376],
-      [268, 376],
-      [268, 431],
-      [296, 431],
-    ],
-    [228, 376],
-    true,
-    false,
-  ],
-  [
-    '1B',
-    [
-      [210, 516],
-      [268, 516],
-      [268, 461],
-      [296, 461],
-    ],
-    [228, 516],
-    true,
-    false,
-  ],
-  [
-    '2',
-    [
-      [401, 314],
-      [401, 400],
-    ],
-    [401, 357],
-    true,
-    false,
-  ],
+  ['1', [[210, 446], [296, 446]], [253, 446], true, false],
+  ['2', [[401, 314], [401, 400]], [401, 357], true, false],
   [
     '3',
     [
@@ -201,36 +154,9 @@ const edges: Edge[] = [
     true,
     false,
   ],
-  [
-    '4',
-    [
-      [506, 446],
-      [572, 446],
-    ],
-    [550, 446],
-    true,
-    false,
-  ],
-  [
-    '5',
-    [
-      [782, 446],
-      [830, 446],
-    ],
-    [806, 446],
-    true,
-    false,
-  ],
-  [
-    '6',
-    [
-      [935, 492],
-      [935, 584],
-    ],
-    [935, 538],
-    true,
-    true,
-  ],
+  ['4', [[506, 446], [572, 446]], [539, 446], true, false],
+  ['5', [[782, 446], [830, 446]], [806, 446], true, false],
+  ['6', [[935, 492], [935, 584]], [935, 538], true, true],
   [
     '7',
     [
@@ -254,16 +180,7 @@ const edges: Edge[] = [
     true,
     false,
   ],
-  [
-    '9',
-    [
-      [1040, 446],
-      [1088, 446],
-    ],
-    [1064, 446],
-    true,
-    false,
-  ],
+  ['9', [[1040, 446], [1088, 446]], [1064, 446], true, false],
   [
     '10',
     [
@@ -275,16 +192,7 @@ const edges: Edge[] = [
     true,
     false,
   ],
-  [
-    '10',
-    [
-      [730, 756],
-      [730, 676],
-    ],
-    [730, 716],
-    true,
-    false,
-  ],
+  ['10', [[730, 756], [730, 676]], [730, 716], true, false],
   [
     '11',
     [
@@ -301,19 +209,14 @@ const edges: Edge[] = [
 
 const legend: LegendItem[] = [
   [
-    '1A',
+    '1',
     'Public request',
-    "A visitor's browser calls the Webapp CloudFront distribution (tanstack-aws-examples.com on prod).",
-  ],
-  [
-    '1B',
-    'Admin request',
-    'Webapp admin has its own distribution (admin.tanstack-aws-examples.com on prod) on the same data.',
+    "A visitor's browser calls this CloudFront distribution (tanstack-aws-examples.com on prod).",
   ],
   [
     '2',
     'Filter',
-    'On main/prod the public distribution carries the console-managed WAF WebACL; admin has none.',
+    'On main and prod the distribution keeps the console-managed WAF WebACL. A pricing-plan WebACL can attach to only this distribution.',
   ],
   [
     '3',
@@ -323,18 +226,18 @@ const legend: LegendItem[] = [
   [
     '4',
     'SSR origin',
-    'All other paths go uncached and uncompressed to the regional REST API, so streams are not buffered.',
+    'Every other path goes uncached and uncompressed to the regional REST API, so streams are not buffered.',
   ],
   [
     '5',
     'Render',
-    'API Gateway invokes the WebappServer Lambda (index.handler) with response streaming.',
+    'API Gateway invokes the event function (index.handler, Node.js 26.x, 2048 MB) with response streaming.',
   ],
   ['6', 'App data', 'Server functions read and write the Todos and Persons tables in DynamoDB.'],
   [
     '7',
     'Relational data',
-    'Aurora queries run over the RDS Data API with the shared cluster secret; each stage gets its own database.',
+    'Aurora queries run over the RDS Data API with the shared cluster secret. Each stage has its own database.',
   ],
   [
     '8',
@@ -364,7 +267,6 @@ const layout = `
 .edge-lbl { left: 300px; top: 200px; }
 .region { left: 528px; top: 194px; width: 784px; height: 688px; }
 .regionlbl { left: 528px; top: 194px; }
-.key { left: 1040px; top: 852px; }
 `;
 
 const body = `
@@ -373,18 +275,16 @@ const body = `
 <div class="edge-lbl">Global · CloudFront edge</div>
 <div class="region"></div>
 <div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2 (WORKLOAD_REGION in lib/workload-region.ts)</span></div>
-<div class="key"><span class="chip">×2</span>one per app: Webapp &amp; Webapp admin</div>
 ${nodes.map((node) => card(node)).join('')}
 `;
 
 const iac = `<img src="${icon('Arch_AWS-Cloud-Development-Kit_64.svg')}"/><img src="${icon('Arch_AWS-CloudFormation_64.svg')}"/>
-<div><div class="t">Infrastructure as code</div><div class="s">One AWS CDK (TypeScript) stack, TanstackAwsStack-&lt;stage&gt;, deployed by AWS CloudFormation · scoped IAM grants, checked by cdk-nag · deploy-time custom resource creates and migrates the stage Aurora database</div></div>`;
+<div><div class="t">Infrastructure as code</div><div class="s">WorkloadFrontend Webapp in TanstackAwsStack-&lt;stage&gt; · event function, API Gateway, CloudFront, S3 · scoped IAM grants, checked by cdk-nag · deploy-time custom resource creates and migrates the stage Aurora database</div></div>`;
 
 page({
-  title: 'TanStack AWS · Runtime Architecture',
-  subtitle:
-    'Two TanStack Start apps (Webapp + Webapp admin) on CloudFront, API Gateway and Lambda, sharing DynamoDB, Aurora and Bedrock',
-  pillHtml: 'AWS CDK · <b>main @ 484b0c6</b>',
+  title: 'TanStack AWS · Webapp',
+  subtitle: 'TanStack Start on CloudFront, API Gateway, and a Node.js 26 Lambda event function',
+  pillHtml: 'AWS CDK · <b>Webapp</b>',
   layoutCss: layout,
   body,
   edges,
@@ -397,5 +297,5 @@ page({
   sepTop: 1018,
   howTop: 1036,
   colsTop: 1082,
-  out: path.join(root, 'tanstack-aws-architecture.html'),
+  out: path.join(root, 'tanstack-webapp-architecture.html'),
 });

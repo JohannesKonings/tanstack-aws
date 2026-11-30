@@ -10,9 +10,10 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `poster.css`       | Shared look: canvas, type, glowing cards, cloud/region/lambda/browser frames, edges, badges, How it works, IaC bar.                                                                              |
 | `posterlib.ts`     | Icon data-URIs, cards, orthogonal SVG edges, numbered badges, legend, HTML shell.                                                                                                                |
-| `build-runtime.ts` | Runtime poster layout + content (from CDK).                                                                                                                                                      |
+| `build-runtime.ts` | Webapp runtime poster (from CDK).                                                                                                                                                                |
+| `build-webapp-admin.ts` | Webapp admin runtime poster (from CDK).                                                                                                                                                     |
 | `build-db.ts`      | TanStack DB + DynamoDB implementation layout + content (from app code).                                                                                                                          |
-| `icons/`           | Only the official SVGs these two posters use, from [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package `Icon-package_07312026` (31 Jul 2026). Do not restyle the icons. |
+| `icons/`           | Only the official SVGs these posters use, from [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) package `Icon-package_07312026` (31 Jul 2026). Do not restyle the icons. |
 | `*.html`           | Generated. Links `poster.css`. Icons are inlined as data URIs.                                                                                                                                   |
 | `*.png`            | Generated screenshot, 2448×2621.                                                                                                                                                                 |
 | `render.sh`        | Rebuild HTML and PNG.                                                                                                                                                                            |
@@ -39,6 +40,6 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 
 ## Caveats already known
 
-- Runtime: WAF is an association on the public CloudFront distribution, not a separate request hop. Function URL exists but is not on the request path (`originBehaviorKind: 'apiGw'`). `SseApi` construct is unused; SSE is `/api/persons-stream` on the SSR Lambda. CDK runtime is Node.js 26.x; README still says 24.x. No cost figure in the repo, so no green cost pill.
+- Webapp: WAF is an association on that CloudFront distribution, not a separate request hop. API Gateway is the origin. Webapp admin has no WebACL and no API Gateway; CloudFront calls the web function URL with SigV4 origin access control. `SseApi` is unused; SSE is `/api/persons-stream` on the webapp event function. No cost figure in the repo, so no green cost pill.
 - DB: ElectroDB 3 keys are `$person_1`, `$address_1#id_…`, etc. The draw.io file’s `PERSON#` / `PROFILE#` labels are stale. GSI1 pk values: `PERSONS` | `ADDRESSES` | `BANKACCOUNTS` | `CONTACTS` | `EMPLOYMENTS`.
-- Pill currently says `main @ 484b0c6` / `lambda-web @ 484b0c6` (those refs were identical at that SHA).
+- The DB poster pill still says `lambda-web @ 484b0c6`. The runtime posters are labeled Webapp and Webapp admin.

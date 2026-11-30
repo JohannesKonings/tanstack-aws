@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { createCdkApp } from './cdk-app.ts';
+import { webFunctionNameWithStage } from './constructs/WebappServerWebFunction.ts';
 import { repoPath } from './repo-root.ts';
 import { TanstackAwsStack } from './tanstack-aws.ts';
 
@@ -131,4 +132,18 @@ describe('Workload stack stage database', () => {
       'TanstackAwsStack-feature-checkout-webapp-admin',
     );
   }, 180_000);
+
+  it('keeps a different suffix off the admin web function name', () => {
+    const stackName = 'TanstackAwsStack-feature-checkout';
+    const adminName = 'TanstackAwsStack-feature-checkout-webapp-admin';
+
+    expect(webFunctionNameWithStage(stackName, '-webapp-admin')).toBe(adminName);
+    expect(webFunctionNameWithStage(stackName, '-reports')).toBe(
+      'TanstackAwsStack-feature-checkout-reports',
+    );
+    expect(webFunctionNameWithStage(stackName, '-reports')).not.toBe(adminName);
+    expect(webFunctionNameWithStage('T'.repeat(80), '-webapp-admin').length).toBeLessThanOrEqual(
+      64,
+    );
+  });
 });

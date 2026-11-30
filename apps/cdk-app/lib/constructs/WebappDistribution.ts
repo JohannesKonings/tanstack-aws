@@ -35,12 +35,15 @@ import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 // five additional cache behaviors (excluding the default SSR behavior).
 const CLOUDFRONT_FREE_PLAN_MAX_CACHE_BEHAVIORS = 5;
 
+export type WebappDistributionServer =
+  | { kind: 'api'; api: RestApi }
+  | { kind: 'web'; fn: WebFunction };
+
 type DistributionProps = {
   appStage: string;
   /** Human-readable label shown as the CloudFront distribution description in the AWS console. */
   description: string;
-  webappServerApi?: RestApi;
-  webappWebFunction?: WebFunction;
+  server: WebappDistributionServer;
   assetsBucket: Bucket;
   customHostname?: string;
   /**
@@ -59,8 +62,7 @@ export class WebappDistribution extends Construct {
     const {
       appStage,
       description,
-      webappServerApi,
-      webappWebFunction,
+      server,
       assetsBucket,
 
       customHostname,
@@ -184,9 +186,8 @@ export class WebappDistribution extends Construct {
     //   },
     // });
 
-    const origin = webappServerApi
-      ? new RestApiOrigin(webappServerApi)
-      : this.webFunctionOrigin(webappWebFunction);
+    const origin =
+      server.kind === 'api' ? new RestApiOrigin(server.api) : this.webFunctionOrigin(server.fn);
 
     const defaultBehavior = {
       allowedMethods: AllowedMethods.ALLOW_ALL,
@@ -199,32 +200,6 @@ export class WebappDistribution extends Construct {
       responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
       viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
     };
-    // const defaultBehavior =
-    //   // oxlint-disable-next-line no-ternary
-    //   originBehaviorKind === 'apiGw'
-    //     ? {
-    //         allowedMethods: AllowedMethods.ALLOW_ALL,
-    //         cachePolicy: CachePolicy.CACHING_DISABLED,
-    //         origin: new RestApiOrigin(webappServerApi),
-    //         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-    //         responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
-    //         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-    //       }
-    //     : {
-    //         allowedMethods: AllowedMethods.ALLOW_ALL,
-    //         cachePolicy: CachePolicy.CACHING_DISABLED,
-    //         edgeLambdas: [
-    //           {
-    //             eventType: LambdaEdgeEventType.ORIGIN_REQUEST,
-    //             functionVersion: sigv4SignerEdgeFunction,
-    //             includeBody: true,
-    //           },
-    //         ],
-    //         origin: FunctionUrlOrigin.withOriginAccessControl(webappServerFunctionUrl),
-    //         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-    //         responseHeadersPolicy,
-    //         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-    //       };
 
     const staticAssetBehavior = {
       cachePolicy: CachePolicy.CACHING_OPTIMIZED,
@@ -280,8 +255,8 @@ export class WebappDistribution extends Construct {
       },
     );
 
-    if (!webappServerApi && webappWebFunction) {
-      webappWebFunction.endpoint.grants.invoke(
+    if (server.kind === 'web') {
+      server.fn.endpoint.grants.invoke(
         new ServicePrincipal('cloudfront.amazonaws.com', {
           conditions: {
             ArnLike: {
@@ -326,11 +301,7 @@ export class WebappDistribution extends Construct {
    * Home-region web function endpoints accept only SigV4 `always-amz-auth`.
    * CloudFront signs in a dedicated header and leaves the viewer Authorization header intact.
    */
-  private webFunctionOrigin(webappWebFunction: WebFunction | undefined): IOrigin {
-    if (!webappWebFunction) {
-      throw new Error('Either webappServerApi or webappWebFunction must be provided');
-    }
-
+  private webFunctionOrigin(webappWebFunction: WebFunction): IOrigin {
     const webFunctionOac = new FunctionUrlOriginAccessControl(this, 'WebFunctionOac', {
       signing: Signing.SIGV4_ALWAYS_AMZ_AUTH,
     });

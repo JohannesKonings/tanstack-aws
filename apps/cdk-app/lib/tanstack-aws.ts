@@ -50,6 +50,7 @@ export class TanstackAwsStack extends cdk.Stack {
       // webapp owns it, so admin stays without a WebACL.
       attachProtectedWebAcl: false,
       webappFunctionType: 'web-function',
+      webFunctionNameSuffix: '-webapp-admin',
     });
 
     for (const output of webappServerStackOutputs(environment)) {

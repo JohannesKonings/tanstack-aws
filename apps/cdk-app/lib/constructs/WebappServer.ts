@@ -1,12 +1,10 @@
-import { Duration, Tags, Validations } from 'aws-cdk-lib';
-import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { Duration } from 'aws-cdk-lib';
 import { Code, Function, Runtime, Tracing } from 'aws-cdk-lib/aws-lambda';
-import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { TIMEOUT_IN_SECONDS } from '../../../../lib/sse-stream-timeout.ts';
-import { accountKeyDecryptStatement } from '../account-key-decrypt.ts';
 import { repoPath } from '../repo-root.ts';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
+import { addWebappServerPermissions } from './add-webapp-server-permissions.ts';
 
 type WebappServerProps = {
   environment: WebappServerEnvironment;
@@ -34,60 +32,6 @@ export class WebappServer extends Construct {
       tracing: Tracing.ACTIVE,
     });
 
-    this.webappServer.addToRolePolicy(
-      new PolicyStatement({
-        actions: [
-          'rds-data:ExecuteStatement',
-          'rds-data:BatchExecuteStatement',
-          'rds-data:BeginTransaction',
-          'rds-data:CommitTransaction',
-          'rds-data:RollbackTransaction',
-        ],
-        effect: Effect.ALLOW,
-        resources: [environment.AURORA_CLUSTER_ARN],
-      }),
-    );
-
-    const auroraSecret = Secret.fromSecretCompleteArn(
-      this,
-      'AuroraSecret',
-      environment.AURORA_SECRET_ARN,
-    );
-    auroraSecret.grantRead(this.webappServer);
-    this.webappServer.addToRolePolicy(accountKeyDecryptStatement(this));
-    Tags.of(this.webappServer).add('IsWebAppServer', 'true');
-
-    this.webappServer.addToRolePolicy(
-      new PolicyStatement({
-        actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
-        effect: Effect.ALLOW,
-        resources: ['*'],
-      }),
-    );
-
-    this.webappServer.addToRolePolicy(
-      new PolicyStatement({
-        actions: ['cloudwatch:GetMetricStatistics', 'cloudwatch:ListMetrics'],
-        effect: Effect.ALLOW,
-        resources: ['*'],
-      }),
-    );
-
-    Validations.of(this.webappServer).acknowledge(
-      {
-        id: 'AwsSolutions-IAM5',
-        reason:
-          'Bedrock InvokeModel requires *; model ARNs are dynamic. CloudWatch ListMetrics/GetMetricStatistics require * per AWS API design. DynamoDB GSI uses table/index ARN patterns. Decrypt is limited to the alias/account key by kms:ResourceAliases.',
-      },
-      {
-        id: 'AwsSolutions-IAM4',
-        reason:
-          'Lambda uses AWS managed policies; replacing with custom policies adds operational overhead for marginal security gain.',
-      },
-      {
-        id: 'Serverless-LambdaDLQ',
-        reason: 'DLQ adds cost and complexity; application has retry and error handling.',
-      },
-    );
+    addWebappServerPermissions(this, this.webappServer, environment);
   }
 }

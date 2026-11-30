@@ -1,4 +1,3 @@
-import type { WebFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
 import type { SharedWorkloadData } from './SharedWorkloadData.ts';
@@ -9,7 +8,7 @@ import { WebappDistribution } from './WebappDistribution.ts';
 import { WebappServer } from './WebappServer.ts';
 import { WebappServerWebFunction } from './WebappServerWebFunction.ts';
 
-type WorkloadFrontendProps = {
+type WorkloadFrontendBaseProps = {
   appStage: string;
   /** Human-readable app name used in the CloudFront distribution description. */
   appLabel: string;
@@ -19,16 +18,24 @@ type WorkloadFrontendProps = {
   publicAssetPath: string;
   customHostname?: string;
   attachProtectedWebAcl?: boolean;
-  /** API Gateway event function is the deployed default. Pass `web-function` for a web function origin. */
-  webappFunctionType: 'event-function' | 'web-function';
 };
+
+type WorkloadFrontendProps = WorkloadFrontendBaseProps &
+  (
+    | {
+        /** API Gateway event function is the deployed default. */
+        webappFunctionType: 'event-function';
+      }
+    | {
+        /** Web function origin. The suffix keeps a second function off the admin physical name. */
+        webappFunctionType: 'web-function';
+        webFunctionNameSuffix: string;
+      }
+  );
 
 export class WorkloadFrontend extends Construct {
   constructor(scope: Construct, id: string, props: WorkloadFrontendProps) {
     super(scope, id);
-
-    let webappWebFunction: WebFunction | undefined;
-    let webappApi: WebappApi | undefined;
 
     const {
       appStage,
@@ -39,43 +46,47 @@ export class WorkloadFrontend extends Construct {
       publicAssetPath,
       customHostname,
       attachProtectedWebAcl,
-      webappFunctionType,
     } = props;
 
-    if (webappFunctionType === 'event-function') {
-      const webappServer = new WebappServer(this, 'WebappServer', {
-        environment,
-        serverAssetPath,
-      });
-      sharedData.dbTodos.grantReadWriteData(webappServer.webappServer);
-      sharedData.dbPersons.grantReadWriteData(webappServer.webappServer);
-      sharedData.eventsTable.grantReadData(webappServer.webappServer);
-      webappApi = new WebappApi(this, 'WebappApi', {
-        webappServer: webappServer.webappServer,
-      });
-    } else if (webappFunctionType === 'web-function') {
-      const webappServer = new WebappServerWebFunction(this, 'WebappServer', {
-        environment,
-        serverAssetPath,
-      });
-      sharedData.dbTodos.grantReadWriteData(webappServer.webappServer);
-      sharedData.dbPersons.grantReadWriteData(webappServer.webappServer);
-      sharedData.eventsTable.grantReadData(webappServer.webappServer);
-      webappWebFunction = webappServer.webappServer;
-    } else {
-      throw new Error(`Invalid webapp function type: ${webappFunctionType}`);
-    }
+    const webappServer =
+      props.webappFunctionType === 'web-function'
+        ? {
+            kind: 'web' as const,
+            fn: new WebappServerWebFunction(this, 'WebappServer', {
+              environment,
+              serverAssetPath,
+              webFunctionNameSuffix: props.webFunctionNameSuffix,
+            }).webappServer,
+          }
+        : {
+            kind: 'api' as const,
+            fn: new WebappServer(this, 'WebappServer', {
+              environment,
+              serverAssetPath,
+            }).webappServer,
+          };
+
+    sharedData.dbTodos.grantReadWriteData(webappServer.fn);
+    sharedData.dbPersons.grantReadWriteData(webappServer.fn);
+    sharedData.eventsTable.grantReadData(webappServer.fn);
 
     const assetsBucket = new WebappAssetsBucket(this, 'WebappAssetsBucket');
 
+    // WebappDistributionApiGw and WebappAssetsDeploymentApiGw are historical construct IDs.
+    // Renaming either one replaces the CloudFront distribution.
     const distributionApiGw = new WebappDistribution(this, 'WebappDistributionApiGw', {
       appStage,
       assetsBucket: assetsBucket.assetsBucket,
       attachProtectedWebAcl,
       customHostname,
       description: `tanstack-aws ${appLabel} (${appStage})`,
-      ...(webappApi ? { webappServerApi: webappApi.webappApi } : {}),
-      ...(webappWebFunction ? { webappWebFunction } : {}),
+      server:
+        webappServer.kind === 'web'
+          ? webappServer
+          : {
+              kind: 'api',
+              api: new WebappApi(this, 'WebappApi', { webappServer: webappServer.fn }).webappApi,
+            },
     });
 
     new WebappAssetsDeployment(this, 'WebappAssetsDeploymentApiGw', {
