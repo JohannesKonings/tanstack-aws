@@ -46,8 +46,8 @@ export class WebappServerWebFunction extends Construct {
       // The generated name is 40 characters and keeps the path ends, which drops the
       // stage from the stack name. Event functions keep it via the stack-name prefix.
       webFunctionName: webFunctionNameWithStage(Stack.of(this).stackName),
-      // TanStack Start emits server.js. The runtime default entry is index.js.
-      entryPoint: 'server.js',
+      // Default entry is index.js. That Nitro node shim reads AWS_LAMBDA_HTTP_ENDPOINT,
+      // then starts the generated server at index.mjs. Do not set entryPoint.
       runtime: WebFunctionRuntime.NODEJS_24_X,
       // oxlint-disable-next-line no-magic-numbers
       timeout: Duration.seconds(TIMEOUT_IN_SECONDS),

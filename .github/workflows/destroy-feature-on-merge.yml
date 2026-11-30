@@ -70,10 +70,10 @@ jobs:
           CDK_DEFAULT_ACCOUNT: ${{ steps.aws-credentials.outputs.aws-account-id }}
         run: |
           STACK_NAME="TanstackAwsStack-${APP_STAGE}"
-          if [ -d ".output/server" ] && [ -d ".output/public" ] && [ -d "apps/webapp-admin/dist/server" ] && [ -d "apps/webapp-admin/dist/client" ]; then
-            echo "Build artifacts found in .output/ and apps/webapp-admin/dist/"
+          if [ -d ".output/server" ] && [ -d ".output/public" ] && [ -d "apps/webapp-admin/.output/server" ] && [ -d "apps/webapp-admin/.output/public" ]; then
+            echo "Build artifacts found in .output/ and apps/webapp-admin/"
           else
-            echo "Build artifacts are missing from .output/ or apps/webapp-admin/dist/; destroy may fail during synth."
+            echo "Build artifacts are missing from .output/ or apps/webapp-admin/; destroy may fail during synth."
           fi
           echo "Destroying stack: ${STACK_NAME}"
 

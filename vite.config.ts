@@ -51,9 +51,10 @@ export default defineWorkspaceConfig({
         command: 'vp build apps/webapp && node scripts/sync-public-assets.ts',
         dependsOn: ['generate:robots'],
       },
+      // index.js is the Lambda Web Function entry. The server package.json marks that output as ESM.
       'webapp-admin:build': {
         command:
-          'vp build apps/webapp-admin && node scripts/sync-public-assets.ts apps/webapp-admin/dist/client/assets',
+          'vp build apps/webapp-admin && node scripts/sync-public-assets.ts apps/webapp-admin/.output/public/assets && cp apps/webapp-admin/lambda-web-entry.js apps/webapp-admin/.output/server/index.js && printf \'%s\\n\' \'{"private":true,"type":"module"}\' > apps/webapp-admin/.output/server/package.json',
         dependsOn: ['generate:robots'],
       },
       // cache: false keeps AWS credential env vars. Cached package scripts drop them.

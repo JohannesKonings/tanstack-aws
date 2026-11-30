@@ -1,14 +1,10 @@
-import { AiDevtoolsPanel } from '@tanstack/react-ai-devtools';
-import { TanStackDevtools } from '@tanstack/react-devtools';
 // oxlint-disable func-style
 import type { QueryClient } from '@tanstack/react-query';
-import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
 import { createRootRouteWithContext, HeadContent, Scripts } from '@tanstack/react-router';
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import type { TRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { TRPCRouter } from '#apps/webapp/integrations/trpc/router';
+import { DevtoolsGate } from '../components/devtools-gate';
 import Header from '../components/Header';
-import StoreDevtools from '../lib/demo-store-devtools';
 import appCss from '../styles.css?url';
 
 interface MyRouterContext {
@@ -192,26 +188,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <Header />
         {children}
-        <TanStackDevtools
-          config={{
-            position: 'bottom-right',
-          }}
-          plugins={[
-            {
-              name: 'Tanstack Router',
-              render: <TanStackRouterDevtoolsPanel />,
-            },
-            {
-              name: 'Tanstack Query',
-              render: <ReactQueryDevtoolsPanel />,
-            },
-            StoreDevtools,
-            {
-              name: 'AI Devtools',
-              render: <AiDevtoolsPanel />,
-            },
-          ]}
-        />
+        <DevtoolsGate />
         <Scripts />
       </body>
     </html>

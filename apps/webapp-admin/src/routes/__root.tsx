@@ -7,6 +7,7 @@ import {
   Scripts,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { DevtoolsGate } from '../components/devtools-gate';
 import appCss from '#apps/webapp-admin/styles.css?url';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -59,6 +60,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
           </nav>
         </header>
         {children}
+        <DevtoolsGate />
         <Scripts />
       </body>
     </html>

@@ -28,7 +28,9 @@ export default defineConfig({
     : [
         cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
         devtools({
-          removeDevtoolsOnBuild: true,
+          // Ship the devtools shell in production. DevtoolsGate mounts it only
+          // when the `devtools` query param asks for it.
+          removeDevtoolsOnBuild: false,
         }),
         nitro({
           awsLambda: { streaming: true },

@@ -23,8 +23,8 @@ const synthesizeWorkloadStack = (): unknown => {
   for (const assetPath of [
     '.output/server',
     '.output/public',
-    'apps/webapp-admin/dist/server',
-    'apps/webapp-admin/dist/client',
+    'apps/webapp-admin/.output/server',
+    'apps/webapp-admin/.output/public',
   ]) {
     ensureAssetDir(assetPath);
   }
