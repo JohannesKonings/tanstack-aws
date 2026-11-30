@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "vp dev --port 3001",
-    "serve": "node .output/server/index.js",
+    "serve": "node scripts/install-lambda-web-entry.js && node .output/server/index.js",
     "test": "vp test"
   },
   "dependencies": {
