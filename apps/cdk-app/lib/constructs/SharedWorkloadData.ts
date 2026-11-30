@@ -46,6 +46,7 @@ export class SharedWorkloadData extends Construct {
     const eventsTable = new EventsTable(this, 'EventsTable');
 
     new StreamToEventsProcessor(this, 'StreamToEventsProcessor', {
+      appStage: props.appStage,
       personsTable: databasePersons.dbPersons,
       eventsTable: eventsTable.table,
     });

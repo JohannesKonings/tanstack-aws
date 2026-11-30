@@ -5,10 +5,15 @@ import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { TIMEOUT_IN_SECONDS } from '../../../../lib/sse-stream-timeout.ts';
 import { accountKeyDecryptStatement } from '../account-key-decrypt.ts';
+import {
+  reservedConcurrentExecutionsForStage,
+  WEBAPP_SERVER_RESERVED_CONCURRENT_EXECUTIONS,
+} from '../lambda-reserved-concurrency.ts';
 import { repoPath } from '../repo-root.ts';
 import type { WebappServerEnvironment } from '../webapp-server-environment.ts';
 
 type WebappServerProps = {
+  appStage: string;
   environment: WebappServerEnvironment;
   serverAssetPath?: string;
 };
@@ -18,11 +23,14 @@ export class WebappServer extends Construct {
   constructor(scope: Construct, id: string, props: WebappServerProps) {
     super(scope, id);
 
-    const { environment, serverAssetPath = '.output/server' } = props;
+    const { appStage, environment, serverAssetPath = '.output/server' } = props;
 
     this.webappServer = new Function(this, 'WebappServer', {
       code: Code.fromAsset(repoPath(serverAssetPath)),
-      reservedConcurrentExecutions: 100,
+      reservedConcurrentExecutions: reservedConcurrentExecutionsForStage(
+        appStage,
+        WEBAPP_SERVER_RESERVED_CONCURRENT_EXECUTIONS,
+      ),
       // functionName: PhysicalName.GENERATE_IF_NEEDED,
       handler: 'index.handler',
       memorySize: 2048,

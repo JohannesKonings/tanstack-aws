@@ -4,6 +4,10 @@ import { Runtime, StartingPosition } from 'aws-cdk-lib/aws-lambda';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Construct } from 'constructs';
+import {
+  reservedConcurrentExecutionsForStage,
+  STREAM_TO_EVENTS_PROCESSOR_RESERVED_CONCURRENT_EXECUTIONS,
+} from '../lambda-reserved-concurrency.ts';
 import { repoPath } from '../repo-root.ts';
 
 const LAMBDA_TIMEOUT_SECONDS = 30;
@@ -14,6 +18,7 @@ const MEMORY_SIZE_MB = 256;
 const FORCE_DOCKER_BUNDLING_IN_CI = process.env.CI === 'true';
 
 interface StreamToEventsProcessorProps {
+  appStage: string;
   /** The Persons table with DynamoDB Streams enabled */
   personsTable: Table;
   /** The Events table to write change events to */
@@ -47,7 +52,10 @@ export class StreamToEventsProcessor extends Construct {
         externalModules: ['@aws-sdk/*'],
         forceDockerBundling: FORCE_DOCKER_BUNDLING_IN_CI,
       },
-      reservedConcurrentExecutions: 10,
+      reservedConcurrentExecutions: reservedConcurrentExecutionsForStage(
+        props.appStage,
+        STREAM_TO_EVENTS_PROCESSOR_RESERVED_CONCURRENT_EXECUTIONS,
+      ),
     });
 
     // Grant write access to Events table

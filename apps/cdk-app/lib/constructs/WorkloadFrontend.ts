@@ -36,6 +36,7 @@ export class WorkloadFrontend extends Construct {
     } = props;
 
     const webappServer = new WebappServer(this, 'WebappServer', {
+      appStage,
       environment,
       serverAssetPath,
     });
