@@ -1,11 +1,11 @@
 import {
   accountTypeEnum,
   addressTypeEnum,
-  AuroraConfigurationError,
   contactTypeEnum,
   createStageDatabaseClient,
   genderEnum,
 } from '@tanstack-aws/aurora';
+import { mapAuroraAccessError } from '@tanstack-aws/aurora/aurora-wake';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { readAuroraPersonDetail, readAuroraPersonList } from './aurora-persons.ts';
@@ -58,7 +58,13 @@ const personIdInput = z.object({
   personId: z.uuid(),
 });
 
-const configurationError = (error: unknown) => error instanceof AuroraConfigurationError;
+const auroraAccessStatus = (error: unknown) => {
+  const mapped = mapAuroraAccessError(error);
+  if (mapped) {
+    return mapped;
+  }
+  throw error;
+};
 
 export const getAuroraPersonList = createServerFn({ method: 'GET' }).handler(async () => {
   try {
@@ -68,10 +74,7 @@ export const getAuroraPersonList = createServerFn({ method: 'GET' }).handler(asy
       status: 'ready' as const,
     };
   } catch (error) {
-    if (configurationError(error)) {
-      return { status: 'configuration-error' as const };
-    }
-    throw error;
+    return auroraAccessStatus(error);
   }
 });
 
@@ -96,10 +99,7 @@ export const getAuroraPersonDetail = createServerFn({ method: 'GET' })
         status: 'ready' as const,
       };
     } catch (error) {
-      if (configurationError(error)) {
-        return { status: 'configuration-error' as const };
-      }
-      throw error;
+      return auroraAccessStatus(error);
     }
   });
 

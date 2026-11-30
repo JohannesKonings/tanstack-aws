@@ -5,7 +5,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./aurora-resume": "./src/aurora-resume.ts",
-    "./lifecycle": "./src/stage-database-lifecycle.ts"
+    "./aurora-wake": "./src/aurora-wake.ts",
+    "./lifecycle": "./src/stage-database-lifecycle.ts",
+    "./wake": "./src/aurora-wake-ui.tsx"
   },
   "scripts": {
     "check": "vp check",

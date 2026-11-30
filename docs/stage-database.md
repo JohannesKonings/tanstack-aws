@@ -62,7 +62,9 @@ sequenceDiagram
 
 `migrationsHash` is a hash of every `migration.sql` in `packages/aurora/migrations`. A new or edited migration changes the custom resource, so the next deploy runs the handler again. Snapshot-only edits do not.
 
-The handler retries a call when Aurora reports `resuming after being auto-paused`: four retries, 30 seconds apart. The same function, `withAuroraResumeRetry`, covers the local create-and-migrate command below. Any other error fails immediately.
+The handler retries a call when Aurora reports `DatabaseResumingException` or `resuming after being auto-paused`: four retries, 30 seconds apart. The same function, `withAuroraResumeRetry`, covers the local create-and-migrate command below. Any other error fails immediately.
+
+The Aurora person pages and the admin DB Aurora page do not wait inside that deploy retry. The RDS Data API returns `DatabaseResumingException` immediately while the cluster resumes, and Drizzle rethrows it. The server function answers `{ status: 'waking' }`. The browser shows "Waking up the database, this can take up to ~15 seconds" and calls `untilAuroraReady`, which retries with backoff for 30 seconds. A server function cannot push that toast during one blocked response, so the waking status is the signal.
 
 ## Migrations
 
@@ -112,3 +114,4 @@ These tasks read the deployed workload stack. Set `APP_STAGE` to select a stack 
 | Apply migration SQL                                                                 | `packages/aurora/src/stage-database-drizzle-migrate.ts` |
 | Deploy custom resource and migration hash                                           | `apps/cdk-app/lib/constructs/StageDatabaseLifecycle.ts` |
 | Auto-pause retry                                                                    | `packages/aurora/src/aurora-resume.ts`                  |
+| Page wake toast and 30 second retry                                                 | `packages/aurora/src/aurora-wake.ts`                    |

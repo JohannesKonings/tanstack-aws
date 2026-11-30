@@ -1,9 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { AuroraWakeToast, useAuroraWakeRetry } from '@tanstack-aws/aurora/wake';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
 import { useCreateAuroraPerson } from '#apps/webapp/aurora-persons/mutations.ts';
-import { auroraPersonListQuery, getAuroraPersonList } from '#apps/webapp/aurora-persons/server.ts';
+import {
+  auroraPersonListQuery,
+  auroraPersonListQueryKey,
+  getAuroraPersonList,
+} from '#apps/webapp/aurora-persons/server.ts';
 import { AuroraPersonsTable } from '#apps/webapp/aurora-persons/table.tsx';
 import { CreatePersonModal } from '#apps/webapp/components/persons/CreatePersonModal';
 import { Button } from '#apps/webapp/components/ui/button';
@@ -15,10 +20,24 @@ export const Route = createFileRoute('/demo/db-persons/aurora')({
 });
 
 function AuroraPersonsPage() {
+  const queryClient = useQueryClient();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const getPersons = useServerFn(getAuroraPersonList);
   const createPerson = useCreateAuroraPerson();
   const personsQuery = useQuery(auroraPersonListQuery(() => getPersons()));
+  const [wakeTimedOut, setWakeTimedOut] = useState(false);
+  const wake = useAuroraWakeRetry(
+    personsQuery.data?.status,
+    () => getPersons(),
+    (result) => {
+      if (result.status === 'waking') {
+        setWakeTimedOut(true);
+        return;
+      }
+      setWakeTimedOut(false);
+      queryClient.setQueryData(auroraPersonListQueryKey, result);
+    },
+  );
   const persons = personsQuery.data?.status === 'ready' ? personsQuery.data.persons : undefined;
 
   return (
@@ -35,8 +54,14 @@ function AuroraPersonsPage() {
         ) : null}
       </div>
 
+      <AuroraWakeToast open={wake.waking && !wakeTimedOut} />
       {personsQuery.isPending ? (
         <p className="text-text-secondary">Loading Aurora persons…</p>
+      ) : null}
+      {wakeTimedOut ? (
+        <p className="text-ds-terracotta-400" role="alert">
+          The database is still waking up. Try again in a moment.
+        </p>
       ) : null}
       {personsQuery.isError ? (
         <p className="text-ds-terracotta-400" role="alert">

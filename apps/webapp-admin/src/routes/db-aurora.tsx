@@ -1,19 +1,25 @@
-import { AuroraConfigurationError, createStageDatabaseClient } from '@tanstack-aws/aurora';
-import { useQuery } from '@tanstack/react-query';
+import { createStageDatabaseClient } from '@tanstack-aws/aurora';
+import { mapAuroraAccessError } from '@tanstack-aws/aurora/aurora-wake';
+import { AuroraWakeToast, useAuroraWakeRetry } from '@tanstack-aws/aurora/wake';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
 import {
   countStageDatabaseTables,
   type StageTableCounts,
 } from '#apps/webapp-admin/db-aurora/counts.ts';
+
+const stageDatabaseCountsKey = ['db-aurora', 'counts'] as const;
 
 const getStageDatabaseCounts = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const counts = await countStageDatabaseTables(createStageDatabaseClient(), process.env);
     return { counts, status: 'ready' as const };
   } catch (error) {
-    if (error instanceof AuroraConfigurationError) {
-      return { status: 'configuration-error' as const };
+    const mapped = mapAuroraAccessError(error);
+    if (mapped) {
+      return mapped;
     }
     throw error;
   }
@@ -32,18 +38,38 @@ const countLabels = [
 ] as const satisfies ReadonlyArray<readonly [string, keyof StageTableCounts]>;
 
 function DbAuroraPage() {
+  const queryClient = useQueryClient();
   const getCounts = useServerFn(getStageDatabaseCounts);
   const countsQuery = useQuery({
     queryFn: () => getCounts(),
-    queryKey: ['db-aurora', 'counts'],
+    queryKey: stageDatabaseCountsKey,
   });
+  const [wakeTimedOut, setWakeTimedOut] = useState(false);
+  const wake = useAuroraWakeRetry(
+    countsQuery.data?.status,
+    () => getCounts(),
+    (result) => {
+      if (result.status === 'waking') {
+        setWakeTimedOut(true);
+        return;
+      }
+      setWakeTimedOut(false);
+      queryClient.setQueryData(stageDatabaseCountsKey, result);
+    },
+  );
   const readyCounts = countsQuery.data?.status === 'ready' ? countsQuery.data.counts : undefined;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col p-8">
+      <AuroraWakeToast open={wake.waking && !wakeTimedOut} />
       <h1 className="text-3xl font-semibold tracking-tight">DB Aurora</h1>
       <p className="mt-3 text-zinc-400">Row counts for the stage database.</p>
       {countsQuery.isPending ? <p className="mt-8 text-zinc-400">Loading counts…</p> : null}
+      {wakeTimedOut ? (
+        <p className="mt-8 text-amber-200" role="alert">
+          The database is still waking up. Try again in a moment.
+        </p>
+      ) : null}
       {countsQuery.isError ? (
         <p className="mt-8 text-red-300" role="alert">
           The stage database counts could not be loaded.

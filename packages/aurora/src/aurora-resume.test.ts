@@ -1,3 +1,4 @@
+import { DatabaseResumingException } from '@aws-sdk/client-rds-data';
 import { describe, expect, it } from 'vite-plus/test';
 import { withAuroraResumeRetry } from './aurora-resume.ts';
 
@@ -44,6 +45,24 @@ describe('Aurora resume retry', () => {
     expect(result).toBe('ready');
     expect(calls).toBe(3);
     expect(sleeps).toEqual([30_000, 30_000]);
+  });
+
+  it('retries the RDS Data API DatabaseResumingException', async () => {
+    let calls = 0;
+
+    const result = await withAuroraResumeRetry(
+      async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new DatabaseResumingException({ $metadata: {}, message: 'paused' });
+        }
+        return 'ready';
+      },
+      { onRetry: () => {}, sleep: immediateSleep },
+    );
+
+    expect(result).toBe('ready');
+    expect(calls).toBe(2);
   });
 
   it('retries when the pause error is nested on the cause', async () => {
