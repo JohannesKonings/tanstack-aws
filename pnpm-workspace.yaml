@@ -17,3 +17,5 @@ catalog:
   zod: 4.6.7
 overrides:
   vite@*: 'catalog:'
+  '@vitejs/plugin-react>@rolldown/plugin-babel:peer': '-'
+  '@vitejs/plugin-react>babel-plugin-react-compiler:peer': '-'
