@@ -29,11 +29,10 @@
     "tanstack-devtools-server-functions": "^1.0.3"
   },
   "devDependencies": {
-    "@rolldown/plugin-babel": "^0.3.2",
     "@tanstack-aws/cdk-vite-plugin": "workspace:*",
     "@tanstack/devtools-vite": "0.8.7",
     "@vitejs/plugin-react": "^6.3.0",
-    "babel-plugin-react-compiler": "^1.0.0",
+    "oxc-transform-react": "^0.156.0",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
