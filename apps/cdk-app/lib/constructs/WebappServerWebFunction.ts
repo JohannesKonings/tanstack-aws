@@ -9,7 +9,7 @@ import {
 } from 'aws-cdk-lib/aws-lambda';
 import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 import { Construct, type IConstruct } from 'constructs';
-import { TIMEOUT_IN_SECONDS } from '../../../../lib/sse-stream-timeout.ts';
+import { ADMIN_REQUEST_TIMEOUT_SECONDS } from '../admin-request-timeout.ts';
 import {
   webFunctionMaxEnvironmentsForStage,
   webFunctionRateLimitForStage,
@@ -114,8 +114,8 @@ export class WebappServerWebFunction extends Construct {
       // WebFunction has no reservedConcurrentExecutions. The endpoint cost cap is
       // maxEnvironments and rateLimit, varied by stage the way reserved concurrency is.
       // aws-cdk-lib 2.278.0 WebFunction has no tracing; telemetry config is logs only.
-      // oxlint-disable-next-line no-magic-numbers
-      timeout: Duration.seconds(TIMEOUT_IN_SECONDS),
+      // Admin only. The public webapp event function still uses TIMEOUT_IN_SECONDS.
+      timeout: Duration.seconds(ADMIN_REQUEST_TIMEOUT_SECONDS),
       environment,
       defaultEndpointAuth: WebFunctionAuthType.IAM_AUTH,
       defaultEndpoint: {

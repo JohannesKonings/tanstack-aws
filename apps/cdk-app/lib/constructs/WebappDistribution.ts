@@ -1,4 +1,4 @@
-import { Validations } from 'aws-cdk-lib';
+import { Duration, Validations } from 'aws-cdk-lib';
 // oxlint-disable max-statements
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
 import { Certificate, DnsValidatedCertificate } from 'aws-cdk-lib/aws-certificatemanager';
@@ -23,6 +23,7 @@ import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets';
 import type { Bucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { PRODUCTION_STAGE, usesCloudFrontFreePlan } from '../../../../lib/stage-name.ts';
+import { ADMIN_REQUEST_TIMEOUT_SECONDS } from '../admin-request-timeout.ts';
 import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 
 // const cspAllowedSources = [
@@ -309,6 +310,9 @@ export class WebappDistribution extends Construct {
 
     return new HttpOrigin(webappWebFunction.endpoint.domainName, {
       originAccessControlId: webFunctionOac.originAccessControlId,
+      // Match the admin web function timeout. The public webapp uses RestApiOrigin
+      // and keeps the 30s CloudFront default. Above 60s needs a quota increase.
+      readTimeout: Duration.seconds(ADMIN_REQUEST_TIMEOUT_SECONDS),
     });
   }
 }
