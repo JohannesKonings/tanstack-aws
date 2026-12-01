@@ -109,7 +109,7 @@ const nodes: Node[] = [
     584,
     'Arch_Amazon-Aurora_64.svg',
     'Amazon Aurora',
-    'Shared PostgreSQL Serverless v2 · Data API',
+    'PostgreSQL Serverless v2 · min 0 ACU · auto-pause',
     '#E05CFF',
     'aws',
   ],
@@ -141,16 +141,16 @@ const colors = new Map<string, string>([
 
 const edges: Edge[] = [
   ['1', [[210, 446], [296, 446]], [253, 446], true, false],
-  ['2', [[401, 314], [401, 400]], [401, 357], true, false],
+  ['2', [[401, 314], [401, 400]], [401, 357], false, false],
   [
     '3',
     [
-      [506, 414],
-      [516, 414],
-      [516, 274],
-      [572, 274],
+      [460, 400],
+      [460, 360],
+      [677, 360],
+      [677, 322],
     ],
-    [550, 274],
+    [490, 360],
     true,
     false,
   ],
@@ -237,7 +237,7 @@ const legend: LegendItem[] = [
   [
     '7',
     'Relational data',
-    'Aurora queries run over the RDS Data API with the shared cluster secret. Each stage has its own database.',
+    'Shared Aurora PostgreSQL Serverless v2 (0–4 ACU, auto-pause after 10 idle minutes). Each stage database is queried with the RDS Data API.',
   ],
   [
     '8',
@@ -274,7 +274,7 @@ const body = `
 <div class="cloudlbl"><img src="${icon('AWS-Cloud-logo_32_Dark.svg')}"/><b>AWS Cloud</b><span class="muted">· your AWS account</span></div>
 <div class="edge-lbl">Global · CloudFront edge</div>
 <div class="region"></div>
-<div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2 (WORKLOAD_REGION in lib/workload-region.ts)</span></div>
+<div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2</span></div>
 ${nodes.map((node) => card(node)).join('')}
 `;
 

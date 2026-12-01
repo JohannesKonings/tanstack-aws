@@ -39,7 +39,7 @@ const nodes: Node[] = [
     420,
     'Arch_AWS-Lambda_64.svg',
     'AWS Lambda',
-    'Web function · Node.js 26.x · IAM auth',
+    'Lambda Web Function · Node.js 26.x · IAM',
     '#FF9900',
     'aws',
   ],
@@ -49,7 +49,7 @@ const nodes: Node[] = [
     420,
     'Arch_Amazon-Aurora_64.svg',
     'Amazon Aurora',
-    'Stage database · Data API counts',
+    'Shared PostgreSQL · min 0 ACU · auto-pause',
     '#E05CFF',
     'aws',
   ],
@@ -98,23 +98,23 @@ const edges: Edge[] = [
     '2',
     [
       [490, 370],
-      [545, 370],
-      [545, 266],
+      [548, 370],
+      [548, 266],
       [600, 266],
     ],
-    [545, 318],
+    [528, 370],
     true,
     false,
   ],
   [
     '3',
     [
-      [490, 410],
-      [545, 410],
-      [545, 466],
+      [490, 430],
+      [548, 430],
+      [548, 466],
       [600, 466],
     ],
-    [545, 438],
+    [528, 430],
     true,
     false,
   ],
@@ -135,12 +135,12 @@ const legend: LegendItem[] = [
   [
     '3',
     'Web function origin',
-    'Every other path goes to the Lambda web function URL. CloudFront signs with origin access control (SigV4 always-amz-auth) and leaves the viewer Authorization header intact. There is no API Gateway.',
+    'Every other path goes to the Lambda Web Function endpoint. CloudFront signs with SigV4 origin access control (always-amz-auth) and leaves the viewer Authorization header intact. The endpoint caps environments and request rate by stage. There is no API Gateway.',
   ],
   [
     '4',
     'Stage database',
-    'Admin routes read Aurora table counts over the RDS Data API. The function role can call the Data API, read the database secret, and decrypt with the account key.',
+    'Admin reads Aurora table counts over the RDS Data API. The shared PostgreSQL Serverless v2 cluster is 0–4 ACU and auto-pauses after 10 idle minutes. The role can call the Data API, read the database secret, and decrypt with the account key.',
   ],
 ];
 
@@ -148,8 +148,8 @@ const layout = `
 .cloud { left: 244px; top: 150px; width: 1092px; height: 680px; }
 .cloudlbl { left: 256px; top: 160px; }
 .edge-lbl { left: 300px; top: 200px; }
-.region { left: 540px; top: 190px; width: 770px; height: 600px; }
-.regionlbl { left: 552px; top: 198px; }
+.region { left: 580px; top: 190px; width: 730px; height: 600px; }
+.regionlbl { left: 592px; top: 156px; }
 .grants { left: 560px; top: 628px; }
 `;
 
@@ -158,18 +158,18 @@ const body = `
 <div class="cloudlbl"><img src="${icon('AWS-Cloud-logo_32_Dark.svg')}"/><b>AWS Cloud</b><span class="muted">· your AWS account</span></div>
 <div class="edge-lbl">Global · CloudFront edge</div>
 <div class="region"></div>
-<div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2 (WORKLOAD_REGION in lib/workload-region.ts)</span></div>
+<div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2</span></div>
 <div class="grants edge-lbl">Shared data · not granted to this role</div>
 ${nodes.map((node) => card(node)).join('')}
 `;
 
 const iac = `<img src="${icon('Arch_AWS-Cloud-Development-Kit_64.svg')}"/><img src="${icon('Arch_AWS-CloudFormation_64.svg')}"/>
-<div><div class="t">Infrastructure as code</div><div class="s">WorkloadFrontend WebappAdmin in the same TanstackAwsStack-&lt;stage&gt; · web function, CloudFront, S3 · attachProtectedWebAcl false · scoped IAM grants, checked by cdk-nag</div></div>`;
+<div><div class="t">Infrastructure as code</div><div class="s">WorkloadFrontend WebappAdmin in TanstackAwsStack-&lt;stage&gt; · Lambda Web Function, CloudFront, S3 · attachProtectedWebAcl false · scoped IAM grants, checked by cdk-nag</div></div>`;
 
 page({
   title: 'TanStack AWS · Webapp admin',
   subtitle:
-    'TanStack Start on CloudFront and a Node.js 26 Lambda web function, with no API Gateway and no WebACL',
+    'TanStack Start on CloudFront and a Node.js 26 Lambda Web Function, with no API Gateway and no WebACL',
   pillHtml: 'AWS CDK · <b>Webapp admin</b>',
   layoutCss: layout,
   body,
@@ -177,7 +177,7 @@ page({
   colors,
   legend,
   legendSplit: 2,
-  liHeight: 88,
+  liHeight: 108,
   iacHtml: iac,
   iacBox: 'left: 276px; top: 860px; width: 1036px;',
   sepTop: 960,

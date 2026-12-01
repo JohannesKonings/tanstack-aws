@@ -40,6 +40,6 @@ This is **not** the `/docs-diagrams` pipeline (`docs/diagrams/*.html`). Do not d
 
 ## Caveats already known
 
-- Webapp: WAF is an association on that CloudFront distribution, not a separate request hop. API Gateway is the origin. Webapp admin has no WebACL and no API Gateway; CloudFront calls the web function URL with SigV4 origin access control. `SseApi` is unused; SSE is `/api/persons-stream` on the webapp event function. No cost figure in the repo, so no green cost pill.
-- DB: ElectroDB 3 keys are `$person_1`, `$address_1#id_…`, etc. GSI1 pk values: `PERSONS` | `ADDRESSES` | `BANKACCOUNTS` | `CONTACTS` | `EMPLOYMENTS`.
-- The DB poster pill still says `lambda-web @ 484b0c6`. The runtime posters are labeled Webapp and Webapp admin.
+- Webapp: WAF is an association on that CloudFront distribution, not a separate request hop (the poster draws the link without an arrowhead). API Gateway is the origin. Webapp admin has no WebACL and no API Gateway; CloudFront calls the Lambda Web Function endpoint with SigV4 origin access control. `SseApi` is unused; SSE is `/api/persons-stream` on the webapp event function. No cost figure in the repo, so no green cost pill.
+- Aurora on both runtime posters is the shared PostgreSQL Serverless v2 cluster: min 0 ACU, max 4 ACU, auto-pause after 10 idle minutes, Data API only.
+- DB: ElectroDB 3 sort keys are `$person_1` and `$<entity>_1#id_<id>`. GSI1 pk values: `PERSONS` | `ADDRESSES` | `BANKACCOUNTS` | `CONTACTS` | `EMPLOYMENTS`. The pill is `TanStack DB`.
