@@ -53,36 +53,6 @@ const nodes: Node[] = [
     '#E05CFF',
     'aws',
   ],
-  [
-    'ddb',
-    560,
-    660,
-    'Arch_Amazon-DynamoDB_64.svg',
-    'Amazon DynamoDB',
-    'Todos + Persons · shared, not granted',
-    '#7C8CFF',
-    'aws',
-  ],
-  [
-    'events',
-    820,
-    660,
-    'Arch_Amazon-DynamoDB_64.svg',
-    'Amazon DynamoDB',
-    'Events table · shared, not granted',
-    '#38BDF8',
-    'aws',
-  ],
-  [
-    'bedrock',
-    1080,
-    660,
-    'Arch_Amazon-Bedrock_64.svg',
-    'Amazon Bedrock',
-    'Shared service · not granted',
-    '#2EE6A8',
-    'aws',
-  ],
 ];
 
 const colors = new Map<string, string>([
@@ -145,12 +115,11 @@ const legend: LegendItem[] = [
 ];
 
 const layout = `
-.cloud { left: 244px; top: 150px; width: 1092px; height: 680px; }
+.cloud { left: 244px; top: 150px; width: 940px; height: 450px; }
 .cloudlbl { left: 256px; top: 160px; }
 .edge-lbl { left: 300px; top: 200px; }
-.region { left: 580px; top: 190px; width: 730px; height: 600px; }
+.region { left: 580px; top: 190px; width: 570px; height: 380px; }
 .regionlbl { left: 592px; top: 156px; }
-.grants { left: 560px; top: 628px; }
 `;
 
 const body = `
@@ -159,7 +128,6 @@ const body = `
 <div class="edge-lbl">Global · CloudFront edge</div>
 <div class="region"></div>
 <div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2</span></div>
-<div class="grants edge-lbl">Shared data · not granted to this role</div>
 ${nodes.map((node) => card(node)).join('')}
 `;
 
@@ -179,9 +147,9 @@ page({
   legendSplit: 2,
   liHeight: 108,
   iacHtml: iac,
-  iacBox: 'left: 276px; top: 860px; width: 1036px;',
-  sepTop: 960,
-  howTop: 984,
-  colsTop: 1036,
+  iacBox: 'left: 256px; top: 624px; width: 916px;',
+  sepTop: 720,
+  howTop: 744,
+  colsTop: 792,
   out: path.join(root, 'tanstack-webapp-admin-architecture.html'),
 });
