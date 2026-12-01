@@ -234,20 +234,20 @@ const legend: LegendItem[] = [
   [
     '9',
     'Live sync',
-    'The SSR Lambda polls Events, streams SSE, and useSseSync applies the change without writing back.',
+    'The webapp event function polls Events, streams SSE, and useSseSync applies the change without writing back.',
   ],
 ];
 
 const layout = `
 .browser { left: 20px; top: 168px; width: 250px; height: 490px; }
 .browserlbl { left: 32px; top: 178px; }
-.cloud { left: 292px; top: 156px; width: 1044px; height: 748px; }
+.cloud { left: 292px; top: 156px; width: 1052px; height: 748px; }
 .cloudlbl { left: 304px; top: 166px; }
-.region { left: 444px; top: 210px; width: 868px; height: 666px; }
+.region { left: 444px; top: 210px; width: 888px; height: 666px; }
 .regionlbl { left: 456px; top: 218px; }
 .lam { left: 456px; top: 256px; width: 248px; height: 468px; }
 .lamlbl { left: 468px; top: 266px; }
-.keys { left: 1004px; top: 276px; width: 284px; height: 300px; }
+.keys { left: 992px; top: 260px; width: 308px; height: 332px; }
 `;
 
 const body = `
@@ -258,33 +258,34 @@ const body = `
 <div class="region"></div>
 <div class="regionlbl"><img src="${icon('Region_32.svg')}"/><b>Region</b><span class="muted">us-east-2</span></div>
 <div class="lam"></div>
-<div class="lamlbl"><img src="${icon('Arch_AWS-Lambda_64.svg')}"/>AWS Lambda · Webapp SSR · Node.js 26.x</div>
+<div class="lamlbl"><img src="${icon('Arch_AWS-Lambda_64.svg')}"/>Event function · Node.js 26.x</div>
 ${nodes.map((node) => card(node)).join('')}
 <div class="keys">
   <h3>Persons table keys (ElectroDB 3)</h3>
   <div class="h">Sort key</div>
-  <div class="k">Person &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;$person_1</div>
-  <div class="k">Address &nbsp;&nbsp;&nbsp;&nbsp;$address_1#id_…</div>
-  <div class="k">BankAccount $bankaccount_1#id_…</div>
-  <div class="k">ContactInfo $contactinfo_1#id_…</div>
-  <div class="k">Employment &nbsp;$employment_1#id_…</div>
+  <div class="k">Person · $person_1</div>
+  <div class="k">Address · $address_1#id_&lt;id&gt;</div>
+  <div class="k">BankAccount · $bankaccount_1#id_&lt;id&gt;</div>
+  <div class="k">ContactInfo · $contactinfo_1#id_&lt;id&gt;</div>
+  <div class="k">Employment · $employment_1#id_&lt;id&gt;</div>
   <div class="h">Partition key</div>
-  <div class="k">Contains the person id</div>
-  <div class="k">(Person: id · others: personId)</div>
-  <div class="h">GSI1 (ALL projection)</div>
-  <div class="k">gsi1pk PERSONS · ADDRESSES ·</div>
-  <div class="k">BANKACCOUNTS · CONTACTS · EMPLOYMENTS</div>
+  <div class="k">Person pk is id</div>
+  <div class="k">Other entities use personId</div>
+  <div class="h">GSI1 · ALL projection</div>
+  <div class="k">gsi1pk PERSONS · ADDRESSES</div>
+  <div class="k">BANKACCOUNTS · CONTACTS</div>
+  <div class="k">EMPLOYMENTS</div>
 </div>
 `;
 
 const iac = `<img src="${icon('Arch_AWS-Cloud-Development-Kit_64.svg')}"/><img src="${icon('Arch_AWS-CloudFormation_64.svg')}"/>
-<div><div class="t">Infrastructure as code</div><div class="s">DatabasePersons: pk/sk, GSI1, stream NEW_AND_OLD_IMAGES, on-demand · EventsTable: pk/sk, TTL on ttl · StreamToEventsProcessor on the Persons stream · same SSR Lambda serves createServerFn and /api/persons-stream</div></div>`;
+<div><div class="t">Infrastructure as code</div><div class="s">DatabasePersons: pk/sk, GSI1, stream NEW_AND_OLD_IMAGES, on-demand · EventsTable: pk/sk, TTL on ttl · StreamToEventsProcessor on the Persons stream · the webapp event function serves createServerFn and /api/persons-stream</div></div>`;
 
 page({
   title: 'TanStack AWS · TanStack DB + DynamoDB',
   subtitle:
     'Client collections sync via server functions to a single Persons table; the stream fans out to SSE',
-  pillHtml: 'AWS CDK · <b>lambda-web @ 484b0c6</b>',
+  pillHtml: 'AWS CDK · <b>TanStack DB</b>',
   layoutCss: layout,
   body,
   edges,
