@@ -131,6 +131,47 @@ const endpointProperties = (
 const hasActionPrefix = (actions: string[], prefix: string): boolean =>
   actions.some((action) => action.startsWith(prefix));
 
+const webFunctionTimeoutSeconds = (resources: Record<string, Record<string, unknown>>): unknown => {
+  const revision = Object.values(resources).find(
+    (resource) => resource.Type === 'AWS::Lambda::WebFunctionRevision',
+  );
+  if (!revision || !isRecord(revision.Properties) || !isRecord(revision.Properties.ServiceConfig)) {
+    throw new Error('Synthesized template has no web function revision');
+  }
+  return revision.Properties.ServiceConfig.TimeoutSeconds;
+};
+
+type CustomOriginTimeout = {
+  readTimeout: unknown;
+  usesOriginAccessControl: boolean;
+};
+
+const customOriginTimeouts = (
+  resources: Record<string, Record<string, unknown>>,
+): CustomOriginTimeout[] => {
+  const timeouts: CustomOriginTimeout[] = [];
+
+  for (const resource of Object.values(resources)) {
+    if (resource.Type !== 'AWS::CloudFront::Distribution' || !isRecord(resource.Properties)) {
+      continue;
+    }
+    const distributionConfig = resource.Properties.DistributionConfig;
+    if (!isRecord(distributionConfig) || !Array.isArray(distributionConfig.Origins)) {
+      continue;
+    }
+
+    for (const origin of distributionConfig.Origins) {
+      if (!isRecord(origin) || !isRecord(origin.CustomOriginConfig)) continue;
+      timeouts.push({
+        readTimeout: origin.CustomOriginConfig.OriginReadTimeout,
+        usesOriginAccessControl: origin.OriginAccessControlId !== undefined,
+      });
+    }
+  }
+
+  return timeouts;
+};
+
 describe('admin web function cost cap and code bucket', () => {
   it('caps ephemeral and permanent endpoints the way reserved concurrency is split', () => {
     expect(webFunctionMaxEnvironmentsForStage('feature-checkout')).toBe(5);
@@ -228,5 +269,25 @@ describe('admin server grants and stack outputs', () => {
     const logicalIds = Object.keys(resourcesOf(template));
     expect(logicalIds.some((id) => id.includes('WebappDistributionApiGw'))).toBe(true);
     expect(logicalIds.some((id) => id.includes('WebappAssetsDeploymentApiGw'))).toBe(true);
+  }, 180_000);
+});
+
+describe('admin request timeouts', () => {
+  it('caps the admin web function and its CloudFront origin at 60 seconds', () => {
+    const resources = resourcesOf(synthesizeWorkloadStack('feature-checkout'));
+    const publicFunction = publicWebappFunction(resources);
+    if (!isRecord(publicFunction.Properties)) {
+      throw new Error('Public webapp function is missing Properties');
+    }
+
+    expect(webFunctionTimeoutSeconds(resources)).toBe(60);
+
+    const origins = customOriginTimeouts(resources);
+    const adminOrigins = origins.filter((origin) => origin.usesOriginAccessControl);
+    const publicOrigins = origins.filter((origin) => !origin.usesOriginAccessControl);
+
+    expect(adminOrigins).toEqual([{ readTimeout: 60, usesOriginAccessControl: true }]);
+    expect(publicOrigins.every((origin) => origin.readTimeout === undefined)).toBe(true);
+    expect(publicFunction.Properties.Timeout).toBe(120);
   }, 180_000);
 });
