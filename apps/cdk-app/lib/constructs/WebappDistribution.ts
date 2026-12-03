@@ -1,7 +1,7 @@
 import { Duration, Validations } from 'aws-cdk-lib';
 // oxlint-disable max-statements
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
-import { Certificate, DnsValidatedCertificate } from 'aws-cdk-lib/aws-certificatemanager';
+import type { ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   AllowedMethods,
   CachePolicy,
@@ -24,6 +24,7 @@ import type { Bucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { PRODUCTION_STAGE, usesCloudFrontFreePlan } from '../../../../lib/stage-name.ts';
 import { ADMIN_REQUEST_TIMEOUT_SECONDS } from '../admin-request-timeout.ts';
+import { cloudFrontViewerCertificate } from './CloudFrontViewerCertificate.ts';
 import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 
 // const cspAllowedSources = [
@@ -77,66 +78,13 @@ export class WebappDistribution extends Construct {
     const distributionDomainName = customHostname ?? baseDomain;
 
     // Set up domain configuration for prod stage.
-    let domainConfig: { domainNames: string[]; certificate: Certificate } | undefined;
+    let domainConfig: { domainNames: string[]; certificate: ICertificate } | undefined;
     if (isProd) {
-      const hostedZone = HostedZone.fromLookup(this, 'HostedZone', {
-        domainName: baseDomain,
-      });
-
-      // const certificate = new Certificate(this, 'Certificate', {
-      //   domainName,
-      //   validation: CertificateValidation.fromDns(hostedZone),
-      // });
-
-      const certificate = new DnsValidatedCertificate(this, 'Cert', {
-        domainName: distributionDomainName,
-        hostedZone,
-        transparencyLoggingEnabled: true,
-        cleanupRoute53Records: true,
-        // For CloudFront the certificate must places in us-east-1
-        region: 'us-east-1',
-      });
-      Validations.of(certificate).acknowledge(
-        {
-          id: 'AwsSolutions-L1',
-          reason:
-            'DnsValidatedCertificate requestor Lambda is framework-managed by aws-cdk-lib and updated through CDK upgrades.',
-        },
-        {
-          id: 'Serverless-LambdaDefaultMemorySize',
-          reason:
-            'Certificate requestor runs briefly during provisioning; framework default memory is sufficient.',
-        },
-        {
-          id: 'Serverless-LambdaDLQ',
-          reason:
-            'CloudFormation deployment events capture custom resource failures and retries for certificate provisioning.',
-        },
-        {
-          id: 'Serverless-LambdaLatestVersion',
-          reason:
-            'Certificate requestor runtime lifecycle is owned by aws-cdk-lib internals, not application code.',
-        },
-        {
-          id: 'Serverless-LambdaTracing',
-          reason:
-            'Certificate requestor executes only during deploy-time certificate orchestration; active tracing is optional.',
-        },
-        {
-          id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]',
-          reason:
-            'Certificate requestor role uses AWSLambdaBasicExecutionRole as part of CDK-managed custom resource implementation.',
-        },
-        {
-          id: 'AwsSolutions-IAM5[Resource::*]',
-          reason:
-            'Certificate DNS validation provider requires wildcard-scoped permissions because Route53 and ACM operations are resolved dynamically.',
-        },
-      );
-
+      // Prod is the only stage with a public hostname. Other stages, including
+      // ephemeral branch stages, keep the CloudFront default certificate.
       domainConfig = {
         domainNames: [distributionDomainName],
-        certificate,
+        certificate: cloudFrontViewerCertificate(this, distributionDomainName),
       };
     }
 
@@ -253,7 +201,7 @@ export class WebappDistribution extends Construct {
       {
         id: 'AwsSolutions-CFR4',
         reason:
-          'Dev uses default CloudFront cert; prod uses ACM with TLS 1.2. Default cert cannot enforce minimum protocol.',
+          'Stages without a public hostname use the CloudFront default certificate. Prod uses an ACM ECDSA P-384 certificate and TLS 1.2. The default certificate cannot enforce a minimum protocol.',
       },
     );
 
