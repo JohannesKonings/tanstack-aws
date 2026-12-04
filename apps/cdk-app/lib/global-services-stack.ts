@@ -1,35 +1,33 @@
-import { Aspects, CfnResource, ReferenceStrength, Stack, type StackProps } from 'aws-cdk-lib';
+import { Stack, type StackProps } from 'aws-cdk-lib';
 import {
   Certificate,
   CertificateValidation,
   type ICertificate,
   KeyAlgorithm,
 } from 'aws-cdk-lib/aws-certificatemanager';
+import { CfnWaitConditionHandle } from 'aws-cdk-lib/aws-cloudformation';
 import { HostedZone } from 'aws-cdk-lib/aws-route53';
-import type { Construct, IConstruct } from 'constructs';
+import { Construct } from 'constructs';
+import { PRODUCTION_STAGE } from '../../../lib/stage-name.ts';
 
 const VIEWER_HOSTED_ZONE_NAME = 'tanstack-aws-examples.com';
 
-export type CloudFrontViewerCertificates = {
+export type CloudFrontViewerCertificateSet = {
   readonly webapp: ICertificate;
   readonly admin: ICertificate;
 };
 
 type GlobalServicesStackProps = StackProps & {
+  readonly appStage: string;
   readonly webappDomainName: string;
   readonly adminDomainName: string;
 };
 
-// Every resource in this stack is referenced with ReferenceStrength.WEAK.
-// A CloudFormation export cannot change while a workload stack imports it,
-// which blocks replacing the certificate. Fn::GetStackOutput has no export.
-class WeakCrossStackReferences {
-  visit(node: IConstruct): void {
-    if (CfnResource.isCfnResource(node)) {
-      node.applyCrossStackReferenceStrength(ReferenceStrength.WEAK);
-    }
-  }
-}
+type CloudFrontViewerCertificatesProps = {
+  readonly appStage: string;
+  readonly webappDomainName: string;
+  readonly adminDomainName: string;
+};
 
 // `DnsValidatedCertificate` accepts `keyAlgorithm` and then ignores it, so the
 // viewer certificate is an `AWS::CertificateManager::Certificate`.
@@ -52,22 +50,18 @@ const certificateConstructId = (domainName: string): string => {
 };
 
 /**
- * us-east-1 resources that cannot live in the workload region.
- * Holds the CloudFront viewer certificates today. Later home for other
- * us-east-1-only resources, such as CloudFront log buckets.
- * Constructed from the app entry. Constructs do not create this stack.
+ * Creates the P-384 viewer certificates only for a stage with a custom domain.
+ * Today that is prod. Other stages keep the CloudFront default certificate.
  */
-export class GlobalServicesStack extends Stack {
-  readonly certificates: CloudFrontViewerCertificates;
+export class CloudFrontViewerCertificates extends Construct {
+  readonly certificates?: CloudFrontViewerCertificateSet;
 
-  constructor(scope: Construct, id: string, props: GlobalServicesStackProps) {
-    super(scope, id, {
-      ...props,
-      description:
-        'us-east-1 global services. CloudFront viewer certificates now; other us-east-1-only resources, such as CloudFront log buckets, later.',
-    });
+  constructor(scope: Construct, id: string, props: CloudFrontViewerCertificatesProps) {
+    super(scope, id);
 
-    Aspects.of(this).add(new WeakCrossStackReferences());
+    if (props.appStage !== PRODUCTION_STAGE) {
+      return;
+    }
 
     const hostedZone = HostedZone.fromLookup(this, 'HostedZone', {
       domainName: VIEWER_HOSTED_ZONE_NAME,
@@ -80,7 +74,6 @@ export class GlobalServicesStack extends Stack {
         transparencyLoggingEnabled: true,
         validation: CertificateValidation.fromDns(hostedZone),
       });
-      certificate.applyCrossStackReferenceStrength(ReferenceStrength.WEAK);
       return certificate;
     };
 
@@ -88,5 +81,36 @@ export class GlobalServicesStack extends Stack {
       webapp: certificateFor(props.webappDomainName),
       admin: certificateFor(props.adminDomainName),
     };
+  }
+}
+
+/**
+ * us-east-1 resources that cannot live in the workload region.
+ * The app entry creates this stack for every stage. Constructs in the stack
+ * decide which resources that stage needs. Viewer certificates exist for prod.
+ * Later home for other us-east-1-only resources, such as CloudFront log buckets.
+ */
+export class GlobalServicesStack extends Stack {
+  readonly certificates?: CloudFrontViewerCertificateSet;
+
+  constructor(scope: Construct, id: string, props: GlobalServicesStackProps) {
+    super(scope, id, {
+      ...props,
+      description:
+        'us-east-1 global services. CloudFront viewer certificates for stages with a custom domain; other us-east-1-only resources, such as CloudFront log buckets, later.',
+    });
+
+    // CloudFormation rejects a template whose Resources section is empty.
+    // Stages without certificates still deploy this stack, so it keeps one handle.
+    new CfnWaitConditionHandle(this, 'StackAnchor');
+
+    const viewerCertificates = new CloudFrontViewerCertificates(this, 'ViewerCertificates', {
+      adminDomainName: props.adminDomainName,
+      appStage: props.appStage,
+      webappDomainName: props.webappDomainName,
+    });
+    if (viewerCertificates.certificates) {
+      this.certificates = viewerCertificates.certificates;
+    }
   }
 }

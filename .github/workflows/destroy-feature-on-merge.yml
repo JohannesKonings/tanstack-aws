@@ -63,37 +63,46 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ steps.resolve-workload-region.outputs.workload_region }}
 
-      - name: Destroy ephemeral stack
+      - name: Destroy ephemeral stacks
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           APP_STAGE: ${{ steps.resolve-stage.outputs.stage }}
           CDK_DEFAULT_ACCOUNT: ${{ steps.aws-credentials.outputs.aws-account-id }}
         run: |
-          STACK_NAME="TanstackAwsStack-${APP_STAGE}"
           if [ -d ".output/server" ] && [ -d ".output/public" ] && [ -d "apps/webapp-admin/.output/server" ] && [ -d "apps/webapp-admin/.output/public" ]; then
             echo "Build artifacts found in .output/ and apps/webapp-admin/"
           else
             echo "Build artifacts are missing from .output/ or apps/webapp-admin/; destroy may fail during synth."
           fi
-          echo "Destroying stack: ${STACK_NAME}"
 
-          set +e
-          DESTROY_OUTPUT="$(vp -C apps/cdk-app exec -- varlock run -- cdk destroy "${STACK_NAME}" --force 2>&1)"
-          DESTROY_EXIT_CODE=$?
-          set -e
+          # The workload stack depends on GlobalServices. Destroy the dependent first.
+          destroy_stack() {
+            local stack_name="$1"
+            echo "Destroying stack: ${stack_name}"
 
-          echo "${DESTROY_OUTPUT}"
+            set +e
+            DESTROY_OUTPUT="$(vp -C apps/cdk-app exec -- varlock run -- cdk destroy "${stack_name}" --force 2>&1)"
+            DESTROY_EXIT_CODE=$?
+            set -e
 
-          if [ "${DESTROY_EXIT_CODE}" -eq 0 ]; then
-            exit 0
-          fi
+            echo "${DESTROY_OUTPUT}"
 
-          case "${DESTROY_OUTPUT}" in
-            *"No stacks match the name"*|*"does not exist"*)
-              echo "Stack already missing, continuing: ${STACK_NAME}"
-              exit 0
-              ;;
-          esac
+            if [ "${DESTROY_EXIT_CODE}" -eq 0 ]; then
+              return 0
+            fi
 
-          echo "Failed to destroy stack: ${STACK_NAME}"
-          exit "${DESTROY_EXIT_CODE}"
+            case "${DESTROY_OUTPUT}" in
+              *"No stacks match the name"*|*"does not exist"*)
+                echo "Stack already missing, continuing: ${stack_name}"
+                return 0
+                ;;
+            esac
+
+            echo "Failed to destroy stack: ${stack_name}"
+            return "${DESTROY_EXIT_CODE}"
+          }
+
+          failed=0
+          destroy_stack "TanstackAwsStack-${APP_STAGE}" || failed=1
+          destroy_stack "TanstackAwsStack-${APP_STAGE}-GlobalServices" || failed=1
+          exit "${failed}"

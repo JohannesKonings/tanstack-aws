@@ -3,7 +3,7 @@ import { Construct } from 'constructs';
 import { PRODUCTION_STAGE } from '../../../lib/stage-name.ts';
 import { SharedWorkloadData } from './constructs/SharedWorkloadData.ts';
 import { WorkloadFrontend } from './constructs/WorkloadFrontend.ts';
-import type { CloudFrontViewerCertificates } from './global-services-stack.ts';
+import type { CloudFrontViewerCertificateSet } from './global-services-stack.ts';
 import {
   type WebappServerEnvironment,
   webappServerStackOutputs,
@@ -15,7 +15,7 @@ type TanstackAwsStackProps = cdk.StackProps & {
    * ECDSA P-384 certificates from GlobalServicesStack (us-east-1), declared in the app entry.
    * Required for prod, the only stage with public hostnames.
    */
-  viewerCertificates?: CloudFrontViewerCertificates;
+  viewerCertificates?: CloudFrontViewerCertificateSet;
 };
 
 export class TanstackAwsStack extends cdk.Stack {
@@ -26,16 +26,6 @@ export class TanstackAwsStack extends cdk.Stack {
       throw new Error(
         'Prod requires viewer certificates from GlobalServicesStack, declared in the app entry.',
       );
-    }
-
-    if (props.viewerCertificates) {
-      // The certificates are marked ReferenceStrength.WEAK. This acknowledges
-      // the app-wide default warning that would otherwise claim the reference is strong.
-      cdk.Validations.of(this).acknowledge({
-        id: 'Annotation::@aws-cdk/core:crossStackReferencesDefaultStrong',
-        reason:
-          'The CloudFront viewer certificates are referenced with ReferenceStrength.WEAK. There is no CloudFormation export to block certificate replacement.',
-      });
     }
 
     const sharedData = new SharedWorkloadData(this, 'SharedWorkloadData', {

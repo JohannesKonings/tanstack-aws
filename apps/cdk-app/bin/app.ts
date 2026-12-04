@@ -7,11 +7,7 @@ import {
   APPLICATION_RESOURCE_SCOPE_TAG_VALUE,
   RESOURCE_SCOPE_TAG_KEY,
 } from '../../../lib/resource-tags.ts';
-import {
-  PRODUCTION_STAGE,
-  resolveStageLifecycle,
-  resolveStageName,
-} from '../../../lib/stage-name.ts';
+import { resolveStageLifecycle, resolveStageName } from '../../../lib/stage-name.ts';
 import { GLOBAL_SERVICES_REGION, WORKLOAD_REGION } from '../../../lib/workload-region.ts';
 import { createCdkApp } from '../lib/cdk-app.ts';
 import { GlobalServicesStack } from '../lib/global-services-stack.ts';
@@ -51,26 +47,22 @@ const appLifecycle = resolveStageLifecycle(appStage);
 // oxlint-disable-next-line no-console
 console.log(`Deploying to stage: ${appStage} in region: ${WORKLOAD_REGION}`);
 
-// Prod is the only stage with public hostnames. The entry constructs the
-// us-east-1 stack and passes the certificates in. Constructs do not create it.
-const globalServices =
-  appStage === PRODUCTION_STAGE
-    ? new GlobalServicesStack(app, `TanstackAwsStack-${appStage}-GlobalServices`, {
-        adminDomainName: 'admin.tanstack-aws-examples.com',
-        env: { account: workloadAccount, region: GLOBAL_SERVICES_REGION },
-        webappDomainName: 'tanstack-aws-examples.com',
-      })
-    : undefined;
+// Every stage gets the same stacks. The viewer-certificate construct creates
+// certificates only when the stage has a custom domain (prod).
+const globalServices = new GlobalServicesStack(app, `TanstackAwsStack-${appStage}-GlobalServices`, {
+  adminDomainName: 'admin.tanstack-aws-examples.com',
+  appStage,
+  env: { account: workloadAccount, region: GLOBAL_SERVICES_REGION },
+  webappDomainName: 'tanstack-aws-examples.com',
+});
 
 const workload = new TanstackAwsStack(app, `TanstackAwsStack-${appStage}`, {
   appStage,
   env: { account: workloadAccount, region: WORKLOAD_REGION },
-  ...(globalServices ? { viewerCertificates: globalServices.certificates } : {}),
+  ...(globalServices.certificates ? { viewerCertificates: globalServices.certificates } : {}),
 });
 
-if (globalServices) {
-  workload.addStackDependency(globalServices);
-}
+workload.addStackDependency(globalServices);
 
 Validations.of(app).addPlugins(
   new AwsSolutionsChecks(app, { verbose: true }),

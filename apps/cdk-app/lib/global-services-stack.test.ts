@@ -3,6 +3,7 @@ import { MockIntegration, RestApi } from 'aws-cdk-lib/aws-apigateway';
 import { Bucket } from 'aws-cdk-lib/aws-s3';
 import { describe, expect, it } from 'vite-plus/test';
 import { GLOBAL_SERVICES_REGION } from '../../../lib/workload-region.ts';
+import { createCdkApp } from './cdk-app.ts';
 import { WebappDistribution } from './constructs/WebappDistribution.ts';
 import { GlobalServicesStack } from './global-services-stack.ts';
 import { TanstackAwsStack } from './tanstack-aws.ts';
@@ -44,10 +45,38 @@ const viewerCertificateArns = (template: unknown): unknown[] => {
 };
 
 describe('GlobalServicesStack', () => {
-  it('requests ECDSA P-384 certificates in us-east-1 and the workload reads them with a weak reference', () => {
+  it('exists for a stage without a custom domain and creates no certificates', () => {
     const app = new App();
+    const globalServices = new GlobalServicesStack(
+      app,
+      'TestStack-feature-checkout-GlobalServices',
+      {
+        adminDomainName: 'admin.tanstack-aws-examples.com',
+        appStage: 'feature-checkout',
+        env: { account: '123456789012', region: GLOBAL_SERVICES_REGION },
+        webappDomainName: 'tanstack-aws-examples.com',
+      },
+    );
+
+    const assembly = app.synth();
+    const template = assembly.getStackByName(globalServices.stackName).template;
+
+    expect(assembly.stacks.map((stack) => stack.stackName)).toContain(
+      'TestStack-feature-checkout-GlobalServices',
+    );
+    expect(globalServices.certificates).toBeUndefined();
+    expect(certificateKeyAlgorithms(template)).toEqual([]);
+    expect(resourcesOfType(template, 'AWS::CloudFormation::WaitConditionHandle')).toHaveLength(1);
+    expect(JSON.stringify(template)).not.toContain('Fn::ImportValue');
+    expect(JSON.stringify(template)).not.toContain('CrossRegionExport');
+  });
+
+  it('requests ECDSA P-384 certificates in us-east-1 and the workload reads them with a weak reference', () => {
+    const app = createCdkApp();
+    expect(app.node.tryGetContext('@aws-cdk/core:defaultCrossStackReferences')).toBe('weak');
     const globalServices = new GlobalServicesStack(app, GLOBAL_SERVICES_STACK_NAME, {
       adminDomainName: 'admin.tanstack-aws-examples.com',
+      appStage: 'prod',
       env: { account: '123456789012', region: GLOBAL_SERVICES_REGION },
       webappDomainName: 'tanstack-aws-examples.com',
     });
@@ -58,10 +87,14 @@ describe('GlobalServicesStack', () => {
     const webappServerApi = new RestApi(workload, 'Api');
     webappServerApi.root.addMethod('GET', new MockIntegration());
 
+    const certificates = globalServices.certificates;
+    if (!certificates) {
+      throw new Error('prod GlobalServicesStack created no viewer certificates');
+    }
     const certificatesByDistribution = [
-      { certificate: globalServices.certificates.webapp },
+      { certificate: certificates.webapp },
       {
-        certificate: globalServices.certificates.admin,
+        certificate: certificates.admin,
         customHostname: 'admin.tanstack-aws-examples.com',
       },
     ];
