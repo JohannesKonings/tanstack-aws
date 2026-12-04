@@ -1,7 +1,7 @@
-import { Duration, RemovalPolicy, Resource, Validations } from 'aws-cdk-lib';
+import { Duration, Validations } from 'aws-cdk-lib';
 // oxlint-disable max-statements
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
-import { DnsValidatedCertificate, type ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
+import type { ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   AllowedMethods,
   CachePolicy,
@@ -93,67 +93,6 @@ export class WebappDistribution extends Construct {
         domainNames: [distributionDomainName],
         certificate,
       };
-
-      // TODO(cleanup): remove after the prod deploy that points CloudFront at the
-      // P-384 certificates. One-time migration exception: this legacy construct
-      // stays at its historical path so CloudFormation does not replace it.
-      // DeletionPolicy Retain on the requestor custom resource keeps the next
-      // removal from running the Lambda, which would delete the shared ACM DNS
-      // validation CNAMEs. The follow-up then deletes the old RSA-2048
-      // certificates in ACM us-east-1 by hand.
-      const legacyHostedZone = HostedZone.fromLookup(this, 'HostedZone', {
-        domainName: baseDomain,
-      });
-      const legacyCertificate = new DnsValidatedCertificate(this, 'Cert', {
-        domainName: distributionDomainName,
-        hostedZone: legacyHostedZone,
-        transparencyLoggingEnabled: true,
-        cleanupRoute53Records: true,
-        // For CloudFront the certificate must places in us-east-1
-        region: 'us-east-1',
-      });
-      Validations.of(legacyCertificate).acknowledge(
-        {
-          id: 'AwsSolutions-L1',
-          reason:
-            'DnsValidatedCertificate requestor Lambda is framework-managed by aws-cdk-lib and updated through CDK upgrades.',
-        },
-        {
-          id: 'Serverless-LambdaDefaultMemorySize',
-          reason:
-            'Certificate requestor runs briefly during provisioning; framework default memory is sufficient.',
-        },
-        {
-          id: 'Serverless-LambdaDLQ',
-          reason:
-            'CloudFormation deployment events capture custom resource failures and retries for certificate provisioning.',
-        },
-        {
-          id: 'Serverless-LambdaLatestVersion',
-          reason:
-            'Certificate requestor runtime lifecycle is owned by aws-cdk-lib internals, not application code.',
-        },
-        {
-          id: 'Serverless-LambdaTracing',
-          reason:
-            'Certificate requestor executes only during deploy-time certificate orchestration; active tracing is optional.',
-        },
-        {
-          id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]',
-          reason:
-            'Certificate requestor role uses AWSLambdaBasicExecutionRole as part of CDK-managed custom resource implementation.',
-        },
-        {
-          id: 'AwsSolutions-IAM5[Resource::*]',
-          reason:
-            'Certificate DNS validation provider requires wildcard-scoped permissions because Route53 and ACM operations are resolved dynamically.',
-        },
-      );
-      const requestor = legacyCertificate.node.findChild('CertificateRequestorResource');
-      if (!Resource.isResource(requestor)) {
-        throw new Error('Legacy certificate requestor custom resource is missing.');
-      }
-      requestor.applyRemovalPolicy(RemovalPolicy.RETAIN);
     }
 
     // const versionArnReader = new SSMParameterReader(this, 'LambdaEdgeVersionArn', {
