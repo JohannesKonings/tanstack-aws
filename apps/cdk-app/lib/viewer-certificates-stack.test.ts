@@ -149,4 +149,3 @@ describe('ViewerCertificatesStack', () => {
     ).toThrow(/viewer certificates/);
   });
 });
-
