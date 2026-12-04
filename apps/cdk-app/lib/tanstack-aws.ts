@@ -3,7 +3,7 @@ import { Construct } from 'constructs';
 import { PRODUCTION_STAGE } from '../../../lib/stage-name.ts';
 import { SharedWorkloadData } from './constructs/SharedWorkloadData.ts';
 import { WorkloadFrontend } from './constructs/WorkloadFrontend.ts';
-import type { CloudFrontViewerCertificates } from './viewer-certificates-stack.ts';
+import type { CloudFrontViewerCertificates } from './global-services-stack.ts';
 import {
   type WebappServerEnvironment,
   webappServerStackOutputs,
@@ -12,7 +12,7 @@ import {
 type TanstackAwsStackProps = cdk.StackProps & {
   appStage: string;
   /**
-   * ECDSA P-384 certificates from the us-east-1 stack declared in the app entry.
+   * ECDSA P-384 certificates from GlobalServicesStack (us-east-1), declared in the app entry.
    * Required for prod, the only stage with public hostnames.
    */
   viewerCertificates?: CloudFrontViewerCertificates;
@@ -24,7 +24,7 @@ export class TanstackAwsStack extends cdk.Stack {
 
     if (props.appStage === PRODUCTION_STAGE && !props.viewerCertificates) {
       throw new Error(
-        'Prod requires viewer certificates from the us-east-1 stack declared in the app entry.',
+        'Prod requires viewer certificates from GlobalServicesStack, declared in the app entry.',
       );
     }
 

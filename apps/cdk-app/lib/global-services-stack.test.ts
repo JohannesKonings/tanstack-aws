@@ -4,8 +4,10 @@ import { Bucket } from 'aws-cdk-lib/aws-s3';
 import { describe, expect, it } from 'vite-plus/test';
 import { GLOBAL_SERVICES_REGION } from '../../../lib/workload-region.ts';
 import { WebappDistribution } from './constructs/WebappDistribution.ts';
+import { GlobalServicesStack } from './global-services-stack.ts';
 import { TanstackAwsStack } from './tanstack-aws.ts';
-import { ViewerCertificatesStack } from './viewer-certificates-stack.ts';
+
+const GLOBAL_SERVICES_STACK_NAME = 'TestStack-GlobalServices';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null;
@@ -41,10 +43,10 @@ const viewerCertificateArns = (template: unknown): unknown[] => {
   });
 };
 
-describe('ViewerCertificatesStack', () => {
-  it('requests ECDSA P-384 certificates in us-east-1 and the workload reads them without an export', () => {
+describe('GlobalServicesStack', () => {
+  it('requests ECDSA P-384 certificates in us-east-1 and the workload reads them with a weak reference', () => {
     const app = new App();
-    const viewerCertificates = new ViewerCertificatesStack(app, 'TestStack-ViewerCertificates', {
+    const globalServices = new GlobalServicesStack(app, GLOBAL_SERVICES_STACK_NAME, {
       adminDomainName: 'admin.tanstack-aws-examples.com',
       env: { account: '123456789012', region: GLOBAL_SERVICES_REGION },
       webappDomainName: 'tanstack-aws-examples.com',
@@ -57,9 +59,9 @@ describe('ViewerCertificatesStack', () => {
     webappServerApi.root.addMethod('GET', new MockIntegration());
 
     const certificatesByDistribution = [
-      { certificate: viewerCertificates.certificates.webapp },
+      { certificate: globalServices.certificates.webapp },
       {
-        certificate: viewerCertificates.certificates.admin,
+        certificate: globalServices.certificates.admin,
         customHostname: 'admin.tanstack-aws-examples.com',
       },
     ];
@@ -76,14 +78,14 @@ describe('ViewerCertificatesStack', () => {
         server: { kind: 'api', api: webappServerApi },
       });
     }
-    workload.addStackDependency(viewerCertificates);
+    workload.addStackDependency(globalServices);
 
     const assembly = app.synth();
-    const certificates = assembly.getStackByName('TestStack-ViewerCertificates')
+    const globalServicesTemplate = assembly.getStackByName(GLOBAL_SERVICES_STACK_NAME)
       .template as unknown;
     const workloadTemplate = assembly.getStackByName('TestStack').template;
     const certificateResources = resourcesOfType(
-      certificates,
+      globalServicesTemplate,
       'AWS::CertificateManager::Certificate',
     );
 
@@ -91,7 +93,10 @@ describe('ViewerCertificatesStack', () => {
       expect.stringContaining('P384TanstackAwsExamplesCom'),
       expect.stringContaining('P384AdminTanstackAwsExamplesCom'),
     ]);
-    expect(certificateKeyAlgorithms(certificates)).toEqual(['EC_secp384r1', 'EC_secp384r1']);
+    expect(certificateKeyAlgorithms(globalServicesTemplate)).toEqual([
+      'EC_secp384r1',
+      'EC_secp384r1',
+    ]);
     expect(certificateResources).toEqual([
       expect.objectContaining({
         Properties: expect.objectContaining({
@@ -109,32 +114,39 @@ describe('ViewerCertificatesStack', () => {
       }),
     ]);
     expect(certificateKeyAlgorithms(workloadTemplate)).toEqual([]);
-    expect(JSON.stringify(certificates)).not.toContain('CertificateRequestor');
-    expect(JSON.stringify(certificates)).not.toContain('CrossRegionExport');
-    expect(JSON.stringify(certificates)).not.toContain('Fn::ImportValue');
+    expect(JSON.stringify(globalServicesTemplate)).not.toContain('CertificateRequestor');
 
     const outputs =
-      isRecord(certificates) && isRecord(certificates.Outputs) ? certificates.Outputs : {};
+      isRecord(globalServicesTemplate) && isRecord(globalServicesTemplate.Outputs)
+        ? globalServicesTemplate.Outputs
+        : {};
+    expect(Object.keys(outputs).length).toBeGreaterThan(0);
     for (const output of Object.values(outputs)) {
       expect(isRecord(output) ? output.Export : undefined).toBeUndefined();
     }
+
+    const crossStackTemplates = `${JSON.stringify(globalServicesTemplate)}${JSON.stringify(workloadTemplate)}`;
+    expect(crossStackTemplates).not.toContain('Fn::ImportValue');
+    expect(crossStackTemplates).not.toContain('CrossRegionExport');
+    expect(crossStackTemplates).not.toContain('Custom::CrossRegionExportReader');
+    expect(crossStackTemplates).not.toContain('Custom::CrossRegionExportWriter');
 
     expect(viewerCertificateArns(workloadTemplate)).toEqual([
       {
         'Fn::GetStackOutput': expect.objectContaining({
           Region: 'us-east-1',
-          StackName: 'TestStack-ViewerCertificates',
+          StackName: GLOBAL_SERVICES_STACK_NAME,
         }),
       },
       {
         'Fn::GetStackOutput': expect.objectContaining({
           Region: 'us-east-1',
-          StackName: 'TestStack-ViewerCertificates',
+          StackName: GLOBAL_SERVICES_STACK_NAME,
         }),
       },
     ]);
     expect(workload.dependencies.map((dependency) => dependency.stackName)).toContain(
-      'TestStack-ViewerCertificates',
+      GLOBAL_SERVICES_STACK_NAME,
     );
   }, 60_000);
 
@@ -146,6 +158,6 @@ describe('ViewerCertificatesStack', () => {
           appStage: 'prod',
           env: { account: '123456789012', region: 'us-east-2' },
         }),
-    ).toThrow(/viewer certificates/);
+    ).toThrow(/GlobalServicesStack/);
   });
 });

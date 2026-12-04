@@ -33,13 +33,15 @@ That follows two rules from the CDK guide:
 
 ### Cross-region references
 
-A CloudFront distribution in the workload region and a certificate in `us-east-1` are a cross-region reference. CDK can resolve that in two ways.
+A CloudFront distribution in the workload region and a certificate in `us-east-1` are a cross-region reference.
 
-**Strong reference (the default).** Same-region references use a CloudFormation export and `Fn::ImportValue`. Cross-region references use `crossRegionReferences` and the ExportWriter / ExportReader custom resources. CloudFormation will not update or delete an export while another stack imports it. Replacing the certificate changes that export. The producing stack cannot publish the new value until the consuming stack stops importing the old one, and the consuming stack cannot switch until the producing stack publishes the new value. The two stacks block each other.
+**Hard rule.** Every cross-stack reference from the global-services stack to a workload stack is weak. `ReferenceStrength.WEAK` on each producing resource. The consumer reads the value with `Fn::GetStackOutput`. The producing template has an output and no `Export`. There is no `Fn::ImportValue` and no cross-region export custom resource (`crossRegionReferences`, ExportWriter, ExportReader).
 
-**Weak reference.** `ReferenceStrength.WEAK` on the producing resource makes the consumer read the output with `Fn::GetStackOutput`. The producing template has an output and no `Export`. There is no cross-region export custom resource. The producing stack can change the output, including after the resource is replaced, without an export lock. `Fn::GetStackOutput` is resolved by the CDK CLI at deploy time.
+A CloudFormation export cannot be updated or deleted while another stack imports it. Replacing or changing the referenced resource changes that export. The producing stack cannot publish the new value until the consuming stack stops importing the old one, and the consuming stack cannot switch until the producing stack publishes the new value. The two stacks block each other. That is why a strong reference is not allowed on this path.
 
-The producing stack still has to deploy before the consuming stack. Call `addDependency` from the consumer to the producer in the application entry so that order is visible. The reference records the same dependency. `cdk deploy` of the consumer follows it.
+`Fn::GetStackOutput` is resolved by the CDK CLI at deploy time. The producing stack can change the output, including after the resource is replaced, without an export lock. Mark every resource in the global-services stack weak when it is created, including resources added later (CloudFront log buckets and anything else that must live in `us-east-1`). A test of the synthesized templates fails if an output carries an `Export`, if either template contains `Fn::ImportValue`, or if the workload stack reads the certificate by any mechanism other than `Fn::GetStackOutput`.
+
+The producing stack still has to deploy before the consuming stack. Call `addStackDependency` from the consumer to the producer in the application entry so that order is visible. The reference records the same dependency. `cdk deploy` of the consumer follows it.
 
 A weak reference does not make deletion safe on its own. After the producer removes a resource, the consumer still has the old value until its own deploy. Deploy the new resource first, point the consumer at it, and only then remove the old resource.
 
@@ -73,6 +75,6 @@ This repository is not on that layout yet. The move is one step at a time. Logic
 
 Today each stage is a single workload stack, `TanstackAwsStack-<stage>`, in `us-east-2`. That stack holds both the data (DynamoDB, the Aurora stage database) and the stateless frontends (Lambda, API Gateway, CloudFront, asset buckets).
 
-`prod` also has `TanstackAwsStack-prod-ViewerCertificates` in `us-east-1`. `apps/cdk-app/bin/app.ts` constructs that stack and passes the ECDSA P-384 certificates into `TanstackAwsStack` as props. The certificates use weak references. Ephemeral branch stages do not construct it. Their distributions use the CloudFront default certificate.
+`prod` also has `TanstackAwsStack-prod-GlobalServices` in `us-east-1` (`GlobalServicesStack`). `apps/cdk-app/bin/app.ts` constructs that stack and passes the ECDSA P-384 certificates into `TanstackAwsStack` as props. Every reference from that stack into the workload stack is weak: `Fn::GetStackOutput`, no CloudFormation export. The stack holds the viewer certificates now and is the home for other us-east-1-only resources, such as CloudFront log buckets, later. Ephemeral branch stages do not construct it. Their distributions use the CloudFront default certificate.
 
 Splitting `TanstackAwsStack-<stage>` into a stateful stack and a stateless stack is later work. This document is the target. It is meant to move to `JohannesKonings/cdk-toolbox` and ship as a skill through Bingo blocks.

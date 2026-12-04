@@ -1,4 +1,4 @@
-import { ReferenceStrength, Stack, type StackProps } from 'aws-cdk-lib';
+import { Aspects, CfnResource, ReferenceStrength, Stack, type StackProps } from 'aws-cdk-lib';
 import {
   Certificate,
   CertificateValidation,
@@ -6,7 +6,7 @@ import {
   KeyAlgorithm,
 } from 'aws-cdk-lib/aws-certificatemanager';
 import { HostedZone } from 'aws-cdk-lib/aws-route53';
-import type { Construct } from 'constructs';
+import type { Construct, IConstruct } from 'constructs';
 
 const VIEWER_HOSTED_ZONE_NAME = 'tanstack-aws-examples.com';
 
@@ -15,10 +15,21 @@ export type CloudFrontViewerCertificates = {
   readonly admin: ICertificate;
 };
 
-type ViewerCertificatesStackProps = StackProps & {
+type GlobalServicesStackProps = StackProps & {
   readonly webappDomainName: string;
   readonly adminDomainName: string;
 };
+
+// Every resource in this stack is referenced with ReferenceStrength.WEAK.
+// A CloudFormation export cannot change while a workload stack imports it,
+// which blocks replacing the certificate. Fn::GetStackOutput has no export.
+class WeakCrossStackReferences {
+  visit(node: IConstruct): void {
+    if (CfnResource.isCfnResource(node)) {
+      node.applyCrossStackReferenceStrength(ReferenceStrength.WEAK);
+    }
+  }
+}
 
 // `DnsValidatedCertificate` accepts `keyAlgorithm` and then ignores it, so the
 // viewer certificate is an `AWS::CertificateManager::Certificate`.
@@ -29,10 +40,6 @@ type ViewerCertificatesStackProps = StackProps & {
 // change can delete the old one. A later key-algorithm change needs another
 // new construct id. Replacing `KeyAlgorithm` on this resource deletes the cert
 // while CloudFront still uses it.
-//
-// The reference is weak (`Fn::GetStackOutput`) and is not a CloudFormation
-// export. An export of the certificate ARN cannot change while CloudFront
-// imports it, which blocks replacing the certificate.
 
 const certificateConstructId = (domainName: string): string => {
   const suffix = domainName
@@ -44,11 +51,23 @@ const certificateConstructId = (domainName: string): string => {
   return `P384${suffix}`;
 };
 
-export class ViewerCertificatesStack extends Stack {
+/**
+ * us-east-1 resources that cannot live in the workload region.
+ * Holds the CloudFront viewer certificates today. Later home for other
+ * us-east-1-only resources, such as CloudFront log buckets.
+ * Constructed from the app entry. Constructs do not create this stack.
+ */
+export class GlobalServicesStack extends Stack {
   readonly certificates: CloudFrontViewerCertificates;
 
-  constructor(scope: Construct, id: string, props: ViewerCertificatesStackProps) {
-    super(scope, id, props);
+  constructor(scope: Construct, id: string, props: GlobalServicesStackProps) {
+    super(scope, id, {
+      ...props,
+      description:
+        'us-east-1 global services. CloudFront viewer certificates now; other us-east-1-only resources, such as CloudFront log buckets, later.',
+    });
+
+    Aspects.of(this).add(new WeakCrossStackReferences());
 
     const hostedZone = HostedZone.fromLookup(this, 'HostedZone', {
       domainName: VIEWER_HOSTED_ZONE_NAME,

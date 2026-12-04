@@ -14,8 +14,8 @@ import {
 } from '../../../lib/stage-name.ts';
 import { GLOBAL_SERVICES_REGION, WORKLOAD_REGION } from '../../../lib/workload-region.ts';
 import { createCdkApp } from '../lib/cdk-app.ts';
+import { GlobalServicesStack } from '../lib/global-services-stack.ts';
 import { TanstackAwsStack } from '../lib/tanstack-aws.ts';
-import { ViewerCertificatesStack } from '../lib/viewer-certificates-stack.ts';
 
 const workloadAccount = process.env.AWS_ACCOUNT_ID ?? process.env.CDK_DEFAULT_ACCOUNT;
 
@@ -53,9 +53,9 @@ console.log(`Deploying to stage: ${appStage} in region: ${WORKLOAD_REGION}`);
 
 // Prod is the only stage with public hostnames. The entry constructs the
 // us-east-1 stack and passes the certificates in. Constructs do not create it.
-const viewerCertificates =
+const globalServices =
   appStage === PRODUCTION_STAGE
-    ? new ViewerCertificatesStack(app, `TanstackAwsStack-${appStage}-ViewerCertificates`, {
+    ? new GlobalServicesStack(app, `TanstackAwsStack-${appStage}-GlobalServices`, {
         adminDomainName: 'admin.tanstack-aws-examples.com',
         env: { account: workloadAccount, region: GLOBAL_SERVICES_REGION },
         webappDomainName: 'tanstack-aws-examples.com',
@@ -65,11 +65,11 @@ const viewerCertificates =
 const workload = new TanstackAwsStack(app, `TanstackAwsStack-${appStage}`, {
   appStage,
   env: { account: workloadAccount, region: WORKLOAD_REGION },
-  ...(viewerCertificates ? { viewerCertificates: viewerCertificates.certificates } : {}),
+  ...(globalServices ? { viewerCertificates: globalServices.certificates } : {}),
 });
 
-if (viewerCertificates) {
-  workload.addStackDependency(viewerCertificates);
+if (globalServices) {
+  workload.addStackDependency(globalServices);
 }
 
 Validations.of(app).addPlugins(
