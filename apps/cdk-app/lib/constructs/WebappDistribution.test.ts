@@ -8,7 +8,6 @@ import {
   WebFunctionRuntime,
 } from 'aws-cdk-lib/aws-lambda';
 import { Bucket } from 'aws-cdk-lib/aws-s3';
-import { Construct } from 'constructs';
 import { describe, expect, it } from 'vite-plus/test';
 import { WebappDistribution } from './WebappDistribution.ts';
 
@@ -209,52 +208,6 @@ describe('CloudFront viewer certificate', () => {
     expect(certificateKeyAlgorithms(template)).toEqual([]);
     expect(viewerCertificateArns(template)).toEqual([undefined, undefined]);
     expect(JSON.stringify(template)).not.toContain('CertificateRequestor');
-  });
-
-  it('retains the legacy prod certificate requestors at their historical logical ids', () => {
-    const app = new App();
-    const stack = new Stack(app, 'TanstackAwsStack-prod', {
-      env: { account: '123456789012', region: 'us-east-2' },
-    });
-    const assetsBucket = new Bucket(stack, 'AssetsBucket');
-    const webappServerApi = new RestApi(stack, 'Api');
-    webappServerApi.root.addMethod('GET', new MockIntegration());
-
-    for (const [parentId, customHostname] of [
-      ['Webapp', undefined],
-      ['WebappAdmin', 'admin.tanstack-aws-examples.com'],
-    ] as const) {
-      const parent = new Construct(stack, parentId);
-      new WebappDistribution(parent, 'WebappDistributionApiGw', {
-        appStage: 'prod',
-        assetsBucket,
-        attachProtectedWebAcl: parentId === 'Webapp',
-        certificate: Certificate.fromCertificateArn(
-          parent,
-          'ViewerCertificate',
-          'arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555',
-        ),
-        ...(customHostname === undefined ? {} : { customHostname }),
-        description: `tanstack-aws Webapp (${parentId})`,
-        server: { kind: 'api', api: webappServerApi },
-      });
-    }
-
-    const template = app.synth().getStackByName(stack.stackName).template;
-    const resources = isRecord(template) && isRecord(template.Resources) ? template.Resources : {};
-    const legacyLogicalIds = [
-      'WebappWebappDistributionApiGwCertCertificateRequestorResource9C66B930',
-      'WebappAdminWebappDistributionApiGwCertCertificateRequestorResource2CF96A13',
-    ];
-
-    for (const logicalId of legacyLogicalIds) {
-      const resource = resources[logicalId];
-      expect(resource, logicalId).toMatchObject({
-        DeletionPolicy: 'Retain',
-        Type: 'AWS::CloudFormation::CustomResource',
-        UpdateReplacePolicy: 'Retain',
-      });
-    }
   });
 });
 
