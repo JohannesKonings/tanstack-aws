@@ -450,13 +450,13 @@ importers:
         version: 0.11.3
       '@trpc/client':
         specifier: ^11.29.11
-        version: 11.29.11(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)
+        version: 11.36.0(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)
       '@trpc/server':
         specifier: ^11.29.11
-        version: 11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2)
+        version: 11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2)
       '@trpc/tanstack-react-query':
         specifier: ^11.29.11
-        version: 11.29.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.29.11(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+        version: 11.36.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.0(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -3289,14 +3289,14 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@trpc/client@11.29.11':
-    resolution: {integrity: sha512-DsHmoPI3qUMGG10238JMwjV/rtuPt0JtiNIUbzl6ybCr3pUdhYrRJloQEAztzGFlvUteYD7o80GxO6e0LuAp6A==}
+  '@trpc/client@11.36.0':
+    resolution: {integrity: sha512-iWysOcX+idvLINRMl9R36iuHRbdcJyFDxpDfLJx42uR4XEfaFkRTAroh6NL/nc2EvfNx8hl/hiXmssu2QIQWgQ==}
     peerDependencies:
-      '@trpc/server': 11.29.11
+      '@trpc/server': 11.36.0
       typescript: '>=5.7.2'
 
-  '@trpc/server@11.29.11':
-    resolution: {integrity: sha512-guaAFs00YhnDXqOPBqPqJDmGOyEn77f3E3qTCmZ6W2txY5zA79VdnWrpldNucLrBIahXzLOdVU6I20KXLBiF4Q==}
+  '@trpc/server@11.36.0':
+    resolution: {integrity: sha512-6//CxfJ0/Gr2sFjgqI89LlXmwnp0L1hKhqelHWYNG9RLFEehsjFAgoL7z4limWH6MuxhXIL/XRbLeEKqYgQx8A==}
     peerDependencies:
       '@types/aws-lambda': '*'
       '@types/express': '*'
@@ -3316,12 +3316,12 @@ packages:
       next:
         optional: true
 
-  '@trpc/tanstack-react-query@11.29.11':
-    resolution: {integrity: sha512-a51ClA+F2q9TM3YwWQbSgRK16B3AHReuccrnzB8ncNdRcsQZdivHAHAambDLp0WelOZQ4v60HLkRHWxkJlA6QQ==}
+  '@trpc/tanstack-react-query@11.36.0':
+    resolution: {integrity: sha512-ZKTViI27ej6xI40Uqt6tLDFz0WnAdA4/U6TEtECkWGa4+VdNmLxl4L0mY/N1NLBfcCa/nMwCK6xPw/WExd3ZNg==}
     peerDependencies:
       '@tanstack/react-query': ^5.106.0
-      '@trpc/client': 11.29.11
-      '@trpc/server': 11.29.11
+      '@trpc/client': 11.36.0
+      '@trpc/server': 11.36.0
       react: '>=18.2.0'
       typescript: '>=5.7.2'
 
@@ -8865,22 +8865,22 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@trpc/client@11.29.11(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)':
+  '@trpc/client@11.36.0(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)':
     dependencies:
-      '@trpc/server': 11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2)
+      '@trpc/server': 11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2)
       typescript: 7.0.2
 
-  '@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2)':
+  '@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2)':
     dependencies:
       typescript: 7.0.2
     optionalDependencies:
       '@types/aws-lambda': 8.10.164
 
-  '@trpc/tanstack-react-query@11.29.11(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.29.11(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)':
+  '@trpc/tanstack-react-query@11.36.0(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.36.0(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2))(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)':
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
-      '@trpc/client': 11.29.11(@trpc/server@11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)
-      '@trpc/server': 11.29.11(@types/aws-lambda@8.10.164)(typescript@7.0.2)
+      '@trpc/client': 11.36.0(@trpc/server@11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2))(typescript@7.0.2)
+      '@trpc/server': 11.36.0(@types/aws-lambda@8.10.164)(typescript@7.0.2)
       react: 19.3.1
       typescript: 7.0.2
 
