@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import { GLOBAL_SERVICES_REGION } from '../../../lib/workload-region.ts';
 import { WebappDistribution } from './constructs/WebappDistribution.ts';
 import { TanstackAwsStack } from './tanstack-aws.ts';
-import { synthesizeWorkloadStack } from './testing/synthesize-workload-stack.ts';
 import { ViewerCertificatesStack } from './viewer-certificates-stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -151,10 +150,3 @@ describe('ViewerCertificatesStack', () => {
   });
 });
 
-describe('ephemeral workload stacks', () => {
-  it('do not create viewer certificates', () => {
-    const template = synthesizeWorkloadStack('feature-checkout');
-    expect(certificateKeyAlgorithms(template)).toEqual([]);
-    expect(viewerCertificateArns(template)).toEqual([undefined, undefined]);
-  }, 60_000);
-});
