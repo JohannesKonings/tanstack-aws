@@ -104,11 +104,15 @@ export class GlobalServicesStack extends Stack {
     // Stages without certificates still deploy this stack, so it keeps one handle.
     new CfnWaitConditionHandle(this, 'StackAnchor');
 
-    const viewerCertificates = new CloudFrontViewerCertificates(this, 'ViewerCertificates', {
-      adminDomainName: props.adminDomainName,
-      appStage: props.appStage,
-      webappDomainName: props.webappDomainName,
-    });
+    const viewerCertificates = new CloudFrontViewerCertificates(
+      this,
+      'CloudFrontViewerCertificates',
+      {
+        adminDomainName: props.adminDomainName,
+        appStage: props.appStage,
+        webappDomainName: props.webappDomainName,
+      },
+    );
     if (viewerCertificates.certificates) {
       this.certificates = viewerCertificates.certificates;
     }
