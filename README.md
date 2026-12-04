@@ -51,6 +51,7 @@ The poster is [Stages and lifecycles](./docs/diagrams/stages-and-lifecycles.html
 
 # Further Reading
 
+- https://johanneskonings.dev/blog/2026-11-30-tanstack-start-with-aws-lambda-web-functions/
 - https://johanneskonings.dev/blog/2025-11-30-tanstack-start-aws-serverless/
 - https://johanneskonings.dev/blog/2025-12-20-tanstack-start-aws-db-simple/
 - https://johanneskonings.dev/blog/2025-12-27-tanstack-start-aws-db-multiple-entities/

@@ -85,31 +85,45 @@ function App() {
 
   const blogPosts = [
     {
-      href: 'https://johanneskonings.dev/blog/2025-11-30-tanstack-start-aws-serverless/',
-      title: 'TanStack Start AWS Serverless',
+      href: 'https://johanneskonings.dev/blog/2026-11-30-tanstack-start-with-aws-lambda-web-functions/',
+      title: 'TanStack Start with AWS Lambda Web Functions',
       description:
-        'Deploy TanStack Start to AWS with Lambda, CloudFront, and S3 using CDK infrastructure',
-      date: 'Nov 2025',
+        'Run TanStack Start on Lambda Web Functions. CDK and CloudFront send assets to a private S3 bucket and every other request to the Node server.',
+      date: 'Nov 2026',
     },
     {
-      href: 'https://johanneskonings.dev/blog/2025-12-20-tanstack-start-aws-db-simple/',
-      title: 'TanStack DB with DynamoDb - Todo List',
+      href: 'https://johanneskonings.dev/blog/2026-02-02-tanstack-ai-bedrock-simple/',
+      title: 'TanStack AI with AWS Bedrock on TanStack Start (simple example)',
       description:
-        'Build a basic todo app with DynamoDB, server functions, and type-safe API routes',
-      date: 'Dec 2025',
-    },
-    {
-      href: 'https://johanneskonings.dev/blog/2025-12-27-tanstack-start-aws-db-multiple-entities/',
-      title: 'TanStack DB with DynamoDb - Multiple Entities',
-      description:
-        'Advanced DynamoDB patterns with ElectroDB for managing complex entity relationships',
-      date: 'Dec 2025',
+        'Add TanStack AI with AWS Bedrock to your TanStack Start on AWS setup: Bedrock usage, IAM permissions, and a minimal chat example.',
+      date: 'Feb 2026',
     },
     {
       href: 'https://johanneskonings.dev/blog/2026-01-08-tanstack-start-aws-db-multiple-entities-sse/',
-      title: 'TanStack DB with DynamoDb - Multiple Entities SSE',
-      description: 'Real-time data synchronization with Server-Sent Events and DynamoDB Streams',
+      title: 'Using Server Sent Events (SSE) to sync Tanstack Db from AWS DynamoDB',
+      description:
+        'Build real-time data synchronization between AWS DynamoDB and TanStack DB using Server-Sent Events. Learn how to stream database changes via DynamoDB Streams, implement SSE endpoints with TanStack Start/Router.',
       date: 'Jan 2026',
+    },
+    {
+      href: 'https://johanneskonings.dev/blog/2025-12-27-tanstack-start-aws-db-multiple-entities/',
+      title: 'Simple example of TanStack DB with DynamoDB on AWS with multiple entities',
+      description:
+        'Implement a multi-entity data model with TanStack DB and DynamoDB using single table design. Learn how to manage Person, Address, BankAccount, ContactInfo, and Employment entities with ElectroDB and TanStack DB collections. Includes performance optimization with global collections for instant navigation.',
+      date: 'Dec 2025',
+    },
+    {
+      href: 'https://johanneskonings.dev/blog/2025-12-20-tanstack-start-aws-db-simple/',
+      title: 'Simple example of TanStack DB with DynamoDB on AWS',
+      description:
+        'Deploy a simple TanStack DB + DynamoDB setup on AWS using CDK, with a TanStack Start API route and a query collection powering a small todo UI.',
+      date: 'Dec 2025',
+    },
+    {
+      href: 'https://johanneskonings.dev/blog/2025-11-30-tanstack-start-aws-serverless/',
+      title: 'Deploy TanStack Start serverless on AWS',
+      description: 'Deploy TanStack Start on AWS with streaming API Gateway using AWS CDK',
+      date: 'Nov 2025',
     },
   ];
 
