@@ -1,7 +1,9 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { PRODUCTION_STAGE } from '../../../lib/stage-name.ts';
 import { SharedWorkloadData } from './constructs/SharedWorkloadData.ts';
 import { WorkloadFrontend } from './constructs/WorkloadFrontend.ts';
+import type { CloudFrontViewerCertificateSet } from './global-services-stack.ts';
 import {
   type WebappServerEnvironment,
   webappServerStackOutputs,
@@ -9,11 +11,22 @@ import {
 
 type TanstackAwsStackProps = cdk.StackProps & {
   appStage: string;
+  /**
+   * ECDSA P-384 certificates from GlobalServicesStack (us-east-1), declared in the app entry.
+   * Required for prod, the only stage with public hostnames.
+   */
+  viewerCertificates?: CloudFrontViewerCertificateSet;
 };
 
 export class TanstackAwsStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: TanstackAwsStackProps) {
     super(scope, id, props);
+
+    if (props.appStage === PRODUCTION_STAGE && !props.viewerCertificates) {
+      throw new Error(
+        'Prod requires viewer certificates from GlobalServicesStack, declared in the app entry.',
+      );
+    }
 
     const sharedData = new SharedWorkloadData(this, 'SharedWorkloadData', {
       appStage: props.appStage,
@@ -35,6 +48,7 @@ export class TanstackAwsStack extends cdk.Stack {
       sharedData,
       serverAssetPath: '.output/server',
       publicAssetPath: '.output/public',
+      ...(props.viewerCertificates ? { certificate: props.viewerCertificates.webapp } : {}),
       webappFunctionType: 'event-function',
     });
 
@@ -46,6 +60,7 @@ export class TanstackAwsStack extends cdk.Stack {
       serverAssetPath: 'apps/webapp-admin/.output/server',
       publicAssetPath: 'apps/webapp-admin/.output/public',
       customHostname: 'admin.tanstack-aws-examples.com',
+      ...(props.viewerCertificates ? { certificate: props.viewerCertificates.admin } : {}),
       // A pricing-plan WebACL can belong to only one distribution. The public
       // webapp owns it, so admin stays without a WebACL.
       attachProtectedWebAcl: false,

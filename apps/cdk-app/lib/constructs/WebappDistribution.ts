@@ -1,7 +1,7 @@
-import { Duration, Validations } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Resource, Validations } from 'aws-cdk-lib';
 // oxlint-disable max-statements
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
-import { Certificate, DnsValidatedCertificate } from 'aws-cdk-lib/aws-certificatemanager';
+import { DnsValidatedCertificate, type ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   AllowedMethods,
   CachePolicy,
@@ -48,6 +48,8 @@ type DistributionProps = {
   server: WebappDistributionServer;
   assetsBucket: Bucket;
   customHostname?: string;
+  /** Viewer certificate from the us-east-1 stack. Required when `appStage` is prod. */
+  certificate?: ICertificate;
   /**
    * Protected stages (`main`, `prod`) copy the console-managed WebACL onto the
    * distribution. A pricing-plan WebACL can belong to only one distribution.
@@ -68,6 +70,7 @@ export class WebappDistribution extends Construct {
       assetsBucket,
 
       customHostname,
+      certificate,
       attachProtectedWebAcl = true,
     } = props;
 
@@ -76,27 +79,40 @@ export class WebappDistribution extends Construct {
     const hasCloudFrontFreePlane = usesCloudFrontFreePlan(appStage);
     const distributionDomainName = customHostname ?? baseDomain;
 
-    // Set up domain configuration for prod stage.
-    let domainConfig: { domainNames: string[]; certificate: Certificate } | undefined;
+    // Prod is the only stage with a public hostname. The certificate is created
+    // in the us-east-1 stack and passed in. Other stages, including ephemeral
+    // branch stages, keep the CloudFront default certificate.
+    let domainConfig: { domainNames: string[]; certificate: ICertificate } | undefined;
     if (isProd) {
-      const hostedZone = HostedZone.fromLookup(this, 'HostedZone', {
+      if (!certificate) {
+        throw new Error(
+          `Prod distribution ${distributionDomainName} requires a viewer certificate from the us-east-1 stack.`,
+        );
+      }
+      domainConfig = {
+        domainNames: [distributionDomainName],
+        certificate,
+      };
+
+      // TODO(cleanup): remove after the prod deploy that points CloudFront at the
+      // P-384 certificates. One-time migration exception: this legacy construct
+      // stays at its historical path so CloudFormation does not replace it.
+      // DeletionPolicy Retain on the requestor custom resource keeps the next
+      // removal from running the Lambda, which would delete the shared ACM DNS
+      // validation CNAMEs. The follow-up then deletes the old RSA-2048
+      // certificates in ACM us-east-1 by hand.
+      const legacyHostedZone = HostedZone.fromLookup(this, 'HostedZone', {
         domainName: baseDomain,
       });
-
-      // const certificate = new Certificate(this, 'Certificate', {
-      //   domainName,
-      //   validation: CertificateValidation.fromDns(hostedZone),
-      // });
-
-      const certificate = new DnsValidatedCertificate(this, 'Cert', {
+      const legacyCertificate = new DnsValidatedCertificate(this, 'Cert', {
         domainName: distributionDomainName,
-        hostedZone,
+        hostedZone: legacyHostedZone,
         transparencyLoggingEnabled: true,
         cleanupRoute53Records: true,
         // For CloudFront the certificate must places in us-east-1
         region: 'us-east-1',
       });
-      Validations.of(certificate).acknowledge(
+      Validations.of(legacyCertificate).acknowledge(
         {
           id: 'AwsSolutions-L1',
           reason:
@@ -133,11 +149,11 @@ export class WebappDistribution extends Construct {
             'Certificate DNS validation provider requires wildcard-scoped permissions because Route53 and ACM operations are resolved dynamically.',
         },
       );
-
-      domainConfig = {
-        domainNames: [distributionDomainName],
-        certificate,
-      };
+      const requestor = legacyCertificate.node.findChild('CertificateRequestorResource');
+      if (!Resource.isResource(requestor)) {
+        throw new Error('Legacy certificate requestor custom resource is missing.');
+      }
+      requestor.applyRemovalPolicy(RemovalPolicy.RETAIN);
     }
 
     // const versionArnReader = new SSMParameterReader(this, 'LambdaEdgeVersionArn', {
@@ -253,7 +269,7 @@ export class WebappDistribution extends Construct {
       {
         id: 'AwsSolutions-CFR4',
         reason:
-          'Dev uses default CloudFront cert; prod uses ACM with TLS 1.2. Default cert cannot enforce minimum protocol.',
+          'Stages without a public hostname use the CloudFront default certificate. Prod uses an ACM ECDSA P-384 certificate and TLS 1.2. The default certificate cannot enforce a minimum protocol.',
       },
     );
 

@@ -63,37 +63,35 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ steps.resolve-workload-region.outputs.workload_region }}
 
-      - name: Destroy ephemeral stack
+      - name: Destroy ephemeral app
         if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           APP_STAGE: ${{ steps.resolve-stage.outputs.stage }}
           CDK_DEFAULT_ACCOUNT: ${{ steps.aws-credentials.outputs.aws-account-id }}
         run: |
-          STACK_NAME="TanstackAwsStack-${APP_STAGE}"
           if [ -d ".output/server" ] && [ -d ".output/public" ] && [ -d "apps/webapp-admin/.output/server" ] && [ -d "apps/webapp-admin/.output/public" ]; then
             echo "Build artifacts found in .output/ and apps/webapp-admin/"
           else
             echo "Build artifacts are missing from .output/ or apps/webapp-admin/; destroy may fail during synth."
           fi
-          echo "Destroying stack: ${STACK_NAME}"
 
+          # One app-level destroy. The CLI follows dependencies and destroys the
+          # workload stack before GlobalServices. Do not name stacks here.
           set +e
-          DESTROY_OUTPUT="$(vp -C apps/cdk-app exec -- varlock run -- cdk destroy "${STACK_NAME}" --force 2>&1)"
+          DESTROY_OUTPUT="$(vp -C apps/cdk-app exec -- varlock run -- cdk destroy --all --force 2>&1)"
           DESTROY_EXIT_CODE=$?
           set -e
 
-          echo "${DESTROY_OUTPUT}"
+          printf '%s\n' "${DESTROY_OUTPUT}"
 
           if [ "${DESTROY_EXIT_CODE}" -eq 0 ]; then
             exit 0
           fi
 
-          case "${DESTROY_OUTPUT}" in
-            *"No stacks match the name"*|*"does not exist"*)
-              echo "Stack already missing, continuing: ${STACK_NAME}"
-              exit 0
-              ;;
-          esac
+          REMAINING="$(printf '%s\n' "${DESTROY_OUTPUT}" | grep -E 'failed|Failed|Error' | grep -E -v 'does not exist|No stacks match the name' || true)"
+          if [ -n "${REMAINING}" ]; then
+            echo "Failed to destroy the stage app"
+            exit "${DESTROY_EXIT_CODE}"
+          fi
 
-          echo "Failed to destroy stack: ${STACK_NAME}"
-          exit "${DESTROY_EXIT_CODE}"
+          echo "Stacks already missing, continuing"

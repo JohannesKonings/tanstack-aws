@@ -32,10 +32,13 @@ Keep stage normalization and lifecycle behavior centralized so deploy, destroy, 
 - If a branch normalizes to a configured permanent name, prefix it (for example `feature-main`, `feature-test`) so it remains ephemeral. A git branch selects the `main` stage only; `prod` and `test` are selected from `APP_STAGE`.
 - Stage identity stays on the stage name: stack name, domain prefix, account data, the prod sitemap, and the CloudFront Free plan (`main` and `prod` only, via `usesCloudFrontFreePlan`).
 - Lifecycle drives reserved concurrency, stack cleanup (`RemovalPolicies.destroy` and `BucketAutoDeleteObjects`), removal policy, and whether deleting the stack drops the stage database.
-- In `bin/app.ts`, classify lifecycle and instantiate the stack before applying ephemeral cleanup policies.
+- In `bin/app.ts`, classify lifecycle and instantiate the stacks before applying ephemeral cleanup policies.
+- `bin/app.ts` instantiates `GlobalServicesStack` in us-east-1 for every stage and passes certificates into the workload stack only when the viewer-certificate construct created them. Do not skip the stack for a stage. Do not create that stack inside a construct. Cross-stack references are weak because `apps/cdk-app/cdk.json` sets `@aws-cdk/core:defaultCrossStackReferences` to `weak` (`Fn::GetStackOutput`, no CloudFormation export). Do not override that per resource.
+- Ephemeral cleanup is `cdk destroy --all` for that stage's app. Do not destroy stacks by name. The CLI destroys the workload stack before GlobalServices. A missing stack is success. `cdk deploy` of the workload stack follows the dependency, so the us-east-1 stack is created with the branch and must be destroyed with it.
+- `GlobalServicesStack` only instantiates constructs. `ViewerCertificate` decides whether the stage gets P-384 certificates. Do not define resources or stage conditions in the stack class. The prod `DnsValidatedCertificate` constructs at `Webapp/WebappDistributionApiGw/Cert` and `WebappAdmin/WebappDistributionApiGw/Cert` are a one-time migration exception: keep them, with `DeletionPolicy: Retain` on the requestor custom resource, until the follow-up that removes them after the P-384 prod deploy.
 - For ephemeral stages, apply cleanup at app scope with `RemovalPolicies.of(app).destroy()` and `Mixins.of(app).apply(new s3Mixins.BucketAutoDeleteObjects())`.
 - This mirrors `bin/app.ts`, where lifecycle is classified and cleanup mixins are applied at the app level.
-- Keep stacks (for example `lib/tanstack-aws.ts`) focused on resource definition and avoid lifecycle-control props like `appLifecycle`.
+- A stack composes constructs. Do not pass lifecycle-control props such as `appLifecycle` into a stack.
 - Destroy workflows must be idempotent: treat "stack does not exist" as successful cleanup.
 - Cleanup can run for PRs merged into `main`; fork PR cleanup should safely no-op when no matching feature stack exists.
 - Ephemeral cleanup has no resource-level exceptions: destroy all stack resources for ephemeral stages.

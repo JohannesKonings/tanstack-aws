@@ -59,6 +59,7 @@ The poster is [Stages and lifecycles](./docs/diagrams/stages-and-lifecycles.html
 - https://johanneskonings.dev/blog/2026-02-02-tanstack-ai-bedrock-simple/
 - [Stage database lifecycle and migrations](./docs/stage-database.md)
 - [Aurora person types and schemas](./docs/aurora-person-types.md)
+- [CDK stack design](./docs/cdk-stack-design.md)
 
 # Examples
 

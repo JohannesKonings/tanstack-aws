@@ -1,5 +1,6 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { MockIntegration, RestApi } from 'aws-cdk-lib/aws-apigateway';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   WebFunction,
   WebFunctionAuthType,
@@ -7,6 +8,7 @@ import {
   WebFunctionRuntime,
 } from 'aws-cdk-lib/aws-lambda';
 import { Bucket } from 'aws-cdk-lib/aws-s3';
+import { Construct } from 'constructs';
 import { describe, expect, it } from 'vite-plus/test';
 import { WebappDistribution } from './WebappDistribution.ts';
 
@@ -74,23 +76,80 @@ const readCacheBehaviorPathPatterns = (template: unknown): string[] => {
 };
 
 const synthesizeDistribution = (appStage: string, attachProtectedWebAcl?: boolean): unknown => {
+  return synthesizeDistributionAssembly(
+    appStage,
+    'us-east-1',
+    attachProtectedWebAcl,
+  ).getStackByName('TestStack').template;
+};
+
+const synthesizeDistributionAssembly = (
+  appStage: string,
+  region: string,
+  attachProtectedWebAcl?: boolean,
+  customHostnames: string[] = [],
+) => {
   const app = new App();
   const stack = new Stack(app, 'TestStack', {
-    env: { account: '123456789012', region: 'us-east-1' },
+    env: { account: '123456789012', region },
   });
   const assetsBucket = new Bucket(stack, 'AssetsBucket');
   const webappServerApi = new RestApi(stack, 'Api');
   webappServerApi.root.addMethod('GET', new MockIntegration());
 
-  new WebappDistribution(stack, 'WebappDistribution', {
-    appStage,
-    assetsBucket,
-    ...(attachProtectedWebAcl === undefined ? {} : { attachProtectedWebAcl }),
-    description: `tanstack-aws Webapp (${appStage})`,
-    server: { kind: 'api', api: webappServerApi },
-  });
+  const hostnames = [undefined, ...customHostnames];
+  for (const [index, customHostname] of hostnames.entries()) {
+    const certificate =
+      appStage === 'prod'
+        ? Certificate.fromCertificateArn(
+            stack,
+            `ViewerCertificate${index.toString()}`,
+            'arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555',
+          )
+        : undefined;
 
-  return app.synth().getStackByName(stack.stackName).template;
+    new WebappDistribution(stack, `WebappDistribution${index.toString()}`, {
+      appStage,
+      assetsBucket,
+      ...(attachProtectedWebAcl === undefined ? {} : { attachProtectedWebAcl }),
+      ...(certificate ? { certificate } : {}),
+      ...(customHostname === undefined ? {} : { customHostname }),
+      description: `tanstack-aws Webapp (${appStage})`,
+      server: { kind: 'api', api: webappServerApi },
+    });
+  }
+
+  return app.synth();
+};
+
+const resourcesOfType = (template: unknown, type: string): Record<string, unknown>[] => {
+  if (!isRecord(template) || !isRecord(template.Resources)) {
+    return [];
+  }
+
+  const resources: Record<string, unknown>[] = [];
+  for (const resource of Object.values(template.Resources)) {
+    if (isRecord(resource) && resource.Type === type) {
+      resources.push(resource);
+    }
+  }
+  return resources;
+};
+
+const certificateKeyAlgorithms = (template: unknown): unknown[] => {
+  return resourcesOfType(template, 'AWS::CertificateManager::Certificate').map((resource) => {
+    return isRecord(resource.Properties) ? resource.Properties.KeyAlgorithm : undefined;
+  });
+};
+
+const viewerCertificateArns = (template: unknown): unknown[] => {
+  return resourcesOfType(template, 'AWS::CloudFront::Distribution').map((resource) => {
+    if (!isRecord(resource.Properties) || !isRecord(resource.Properties.DistributionConfig)) {
+      return undefined;
+    }
+    const viewerCertificate = resource.Properties.DistributionConfig.ViewerCertificate;
+    return isRecord(viewerCertificate) ? viewerCertificate.AcmCertificateArn : undefined;
+  });
 };
 
 describe('WebappDistribution static asset routing', () => {
@@ -116,6 +175,86 @@ describe('WebappDistribution static asset routing', () => {
     const template = synthesizeDistribution('prod', false);
 
     expect(readDistributionWebAclIds(template)).toEqual([undefined]);
+  });
+});
+
+describe('CloudFront viewer certificate', () => {
+  it('refuses a prod distribution that was not given a viewer certificate', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TestStack', {
+      env: { account: '123456789012', region: 'us-east-2' },
+    });
+    const assetsBucket = new Bucket(stack, 'AssetsBucket');
+    const webappServerApi = new RestApi(stack, 'Api');
+    webappServerApi.root.addMethod('GET', new MockIntegration());
+
+    expect(
+      () =>
+        new WebappDistribution(stack, 'WebappDistribution', {
+          appStage: 'prod',
+          assetsBucket,
+          description: 'tanstack-aws Webapp (prod)',
+          server: { kind: 'api', api: webappServerApi },
+        }),
+    ).toThrow(/viewer certificate/);
+  });
+
+  it('leaves ephemeral stages on the CloudFront default certificate', () => {
+    const assembly = synthesizeDistributionAssembly('feature-checkout', 'us-east-2', false, [
+      'admin.tanstack-aws-examples.com',
+    ]);
+
+    expect(assembly.stacks).toHaveLength(1);
+    const template = assembly.getStackByName('TestStack').template;
+    expect(certificateKeyAlgorithms(template)).toEqual([]);
+    expect(viewerCertificateArns(template)).toEqual([undefined, undefined]);
+    expect(JSON.stringify(template)).not.toContain('CertificateRequestor');
+  });
+
+  it('retains the legacy prod certificate requestors at their historical logical ids', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TanstackAwsStack-prod', {
+      env: { account: '123456789012', region: 'us-east-2' },
+    });
+    const assetsBucket = new Bucket(stack, 'AssetsBucket');
+    const webappServerApi = new RestApi(stack, 'Api');
+    webappServerApi.root.addMethod('GET', new MockIntegration());
+
+    for (const [parentId, customHostname] of [
+      ['Webapp', undefined],
+      ['WebappAdmin', 'admin.tanstack-aws-examples.com'],
+    ] as const) {
+      const parent = new Construct(stack, parentId);
+      new WebappDistribution(parent, 'WebappDistributionApiGw', {
+        appStage: 'prod',
+        assetsBucket,
+        attachProtectedWebAcl: parentId === 'Webapp',
+        certificate: Certificate.fromCertificateArn(
+          parent,
+          'ViewerCertificate',
+          'arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555',
+        ),
+        ...(customHostname === undefined ? {} : { customHostname }),
+        description: `tanstack-aws Webapp (${parentId})`,
+        server: { kind: 'api', api: webappServerApi },
+      });
+    }
+
+    const template = app.synth().getStackByName(stack.stackName).template;
+    const resources = isRecord(template) && isRecord(template.Resources) ? template.Resources : {};
+    const legacyLogicalIds = [
+      'WebappWebappDistributionApiGwCertCertificateRequestorResource9C66B930',
+      'WebappAdminWebappDistributionApiGwCertCertificateRequestorResource2CF96A13',
+    ];
+
+    for (const logicalId of legacyLogicalIds) {
+      const resource = resources[logicalId];
+      expect(resource, logicalId).toMatchObject({
+        DeletionPolicy: 'Retain',
+        Type: 'AWS::CloudFormation::CustomResource',
+        UpdateReplacePolicy: 'Retain',
+      });
+    }
   });
 });
 
