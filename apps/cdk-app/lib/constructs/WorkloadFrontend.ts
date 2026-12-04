@@ -1,3 +1,4 @@
+import type { ICertificate } from 'aws-cdk-lib/aws-certificatemanager';
 import type { Distribution } from 'aws-cdk-lib/aws-cloudfront';
 import type { WebFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
@@ -20,6 +21,8 @@ type WorkloadFrontendBaseProps = {
   serverAssetPath: string;
   publicAssetPath: string;
   customHostname?: string;
+  /** Viewer certificate from the us-east-1 stack. Prod distributions require it. */
+  certificate?: ICertificate;
   attachProtectedWebAcl?: boolean;
   /**
    * `workload` grants Aurora, DynamoDB, Bedrock, and CloudWatch.
@@ -56,6 +59,7 @@ export class WorkloadFrontend extends Construct {
       serverAssetPath,
       publicAssetPath,
       customHostname,
+      certificate,
       attachProtectedWebAcl,
       serverGrants = 'workload',
     } = props;
@@ -98,6 +102,7 @@ export class WorkloadFrontend extends Construct {
       appStage,
       assetsBucket: assetsBucket.assetsBucket,
       attachProtectedWebAcl,
+      certificate,
       customHostname,
       description: `tanstack-aws ${appLabel} (${appStage})`,
       server:

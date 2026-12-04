@@ -24,7 +24,6 @@ import type { Bucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { PRODUCTION_STAGE, usesCloudFrontFreePlan } from '../../../../lib/stage-name.ts';
 import { ADMIN_REQUEST_TIMEOUT_SECONDS } from '../admin-request-timeout.ts';
-import { cloudFrontViewerCertificate } from './CloudFrontViewerCertificate.ts';
 import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 
 // const cspAllowedSources = [
@@ -49,6 +48,8 @@ type DistributionProps = {
   server: WebappDistributionServer;
   assetsBucket: Bucket;
   customHostname?: string;
+  /** Viewer certificate from the us-east-1 stack. Required when `appStage` is prod. */
+  certificate?: ICertificate;
   /**
    * Protected stages (`main`, `prod`) copy the console-managed WebACL onto the
    * distribution. A pricing-plan WebACL can belong to only one distribution.
@@ -69,6 +70,7 @@ export class WebappDistribution extends Construct {
       assetsBucket,
 
       customHostname,
+      certificate,
       attachProtectedWebAcl = true,
     } = props;
 
@@ -77,14 +79,19 @@ export class WebappDistribution extends Construct {
     const hasCloudFrontFreePlane = usesCloudFrontFreePlan(appStage);
     const distributionDomainName = customHostname ?? baseDomain;
 
-    // Set up domain configuration for prod stage.
+    // Prod is the only stage with a public hostname. The certificate is created
+    // in the us-east-1 stack and passed in. Other stages, including ephemeral
+    // branch stages, keep the CloudFront default certificate.
     let domainConfig: { domainNames: string[]; certificate: ICertificate } | undefined;
     if (isProd) {
-      // Prod is the only stage with a public hostname. Other stages, including
-      // ephemeral branch stages, keep the CloudFront default certificate.
+      if (!certificate) {
+        throw new Error(
+          `Prod distribution ${distributionDomainName} requires a viewer certificate from the us-east-1 stack.`,
+        );
+      }
       domainConfig = {
         domainNames: [distributionDomainName],
-        certificate: cloudFrontViewerCertificate(this, distributionDomainName),
+        certificate,
       };
     }
 

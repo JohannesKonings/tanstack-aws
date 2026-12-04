@@ -32,7 +32,8 @@ Keep stage normalization and lifecycle behavior centralized so deploy, destroy, 
 - If a branch normalizes to a configured permanent name, prefix it (for example `feature-main`, `feature-test`) so it remains ephemeral. A git branch selects the `main` stage only; `prod` and `test` are selected from `APP_STAGE`.
 - Stage identity stays on the stage name: stack name, domain prefix, account data, the prod sitemap, and the CloudFront Free plan (`main` and `prod` only, via `usesCloudFrontFreePlan`).
 - Lifecycle drives reserved concurrency, stack cleanup (`RemovalPolicies.destroy` and `BucketAutoDeleteObjects`), removal policy, and whether deleting the stack drops the stage database.
-- In `bin/app.ts`, classify lifecycle and instantiate the stack before applying ephemeral cleanup policies.
+- In `bin/app.ts`, classify lifecycle and instantiate the stacks before applying ephemeral cleanup policies.
+- Prod also instantiates `ViewerCertificatesStack` in us-east-1 in `bin/app.ts` and passes the certificates into the workload stack. Do not create that stack inside a construct. Ephemeral stages do not instantiate it.
 - For ephemeral stages, apply cleanup at app scope with `RemovalPolicies.of(app).destroy()` and `Mixins.of(app).apply(new s3Mixins.BucketAutoDeleteObjects())`.
 - This mirrors `bin/app.ts`, where lifecycle is classified and cleanup mixins are applied at the app level.
 - Keep stacks (for example `lib/tanstack-aws.ts`) focused on resource definition and avoid lifecycle-control props like `appLifecycle`.

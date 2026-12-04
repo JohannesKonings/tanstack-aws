@@ -1,5 +1,6 @@
 import { App, Stack } from 'aws-cdk-lib';
 import { MockIntegration, RestApi } from 'aws-cdk-lib/aws-apigateway';
+import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import {
   WebFunction,
   WebFunctionAuthType,
@@ -97,10 +98,20 @@ const synthesizeDistributionAssembly = (
 
   const hostnames = [undefined, ...customHostnames];
   for (const [index, customHostname] of hostnames.entries()) {
+    const certificate =
+      appStage === 'prod'
+        ? Certificate.fromCertificateArn(
+            stack,
+            `ViewerCertificate${index.toString()}`,
+            'arn:aws:acm:us-east-1:123456789012:certificate/11111111-2222-3333-4444-555555555555',
+          )
+        : undefined;
+
     new WebappDistribution(stack, `WebappDistribution${index.toString()}`, {
       appStage,
       assetsBucket,
       ...(attachProtectedWebAcl === undefined ? {} : { attachProtectedWebAcl }),
+      ...(certificate ? { certificate } : {}),
       ...(customHostname === undefined ? {} : { customHostname }),
       description: `tanstack-aws Webapp (${appStage})`,
       server: { kind: 'api', api: webappServerApi },
@@ -167,80 +178,24 @@ describe('WebappDistribution static asset routing', () => {
 });
 
 describe('CloudFront viewer certificate', () => {
-  it('requests an ECDSA P-384 certificate for the prod public hostname', () => {
-    const template = synthesizeDistribution('prod', false);
-    const certificates = resourcesOfType(template, 'AWS::CertificateManager::Certificate');
+  it('refuses a prod distribution that was not given a viewer certificate', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TestStack', {
+      env: { account: '123456789012', region: 'us-east-2' },
+    });
+    const assetsBucket = new Bucket(stack, 'AssetsBucket');
+    const webappServerApi = new RestApi(stack, 'Api');
+    webappServerApi.root.addMethod('GET', new MockIntegration());
 
-    expect(certificateKeyAlgorithms(template)).toEqual(['EC_secp384r1']);
-    expect(certificates).toEqual([
-      expect.objectContaining({
-        Properties: expect.objectContaining({
-          DomainName: 'tanstack-aws-examples.com',
-          KeyAlgorithm: 'EC_secp384r1',
-          ValidationMethod: 'DNS',
-          DomainValidationOptions: [
-            expect.objectContaining({ DomainName: 'tanstack-aws-examples.com' }),
-          ],
+    expect(
+      () =>
+        new WebappDistribution(stack, 'WebappDistribution', {
+          appStage: 'prod',
+          assetsBucket,
+          description: 'tanstack-aws Webapp (prod)',
+          server: { kind: 'api', api: webappServerApi },
         }),
-      }),
-    ]);
-    expect(JSON.stringify(template)).not.toContain('CertificateRequestor');
-    expect(viewerCertificateArns(template)[0]).toEqual({ Ref: expect.any(String) });
-  });
-
-  it('requests ECDSA P-384 certificates for prod webapp and admin from us-east-1 without exporting them', () => {
-    const assembly = synthesizeDistributionAssembly('prod', 'us-east-2', false, [
-      'admin.tanstack-aws-examples.com',
-    ]);
-    const workload = assembly.getStackByName('TestStack').template;
-    const certificates = assembly.getStackByName('TestStack-ViewerCertificates')
-      .template as unknown;
-    const certificateResources = resourcesOfType(
-      certificates,
-      'AWS::CertificateManager::Certificate',
-    );
-
-    expect(certificateKeyAlgorithms(certificates)).toEqual(['EC_secp384r1', 'EC_secp384r1']);
-    expect(certificateResources).toEqual([
-      expect.objectContaining({
-        Properties: expect.objectContaining({
-          DomainName: 'tanstack-aws-examples.com',
-          KeyAlgorithm: 'EC_secp384r1',
-          ValidationMethod: 'DNS',
-        }),
-      }),
-      expect.objectContaining({
-        Properties: expect.objectContaining({
-          DomainName: 'admin.tanstack-aws-examples.com',
-          KeyAlgorithm: 'EC_secp384r1',
-          ValidationMethod: 'DNS',
-        }),
-      }),
-    ]);
-    expect(certificateKeyAlgorithms(workload)).toEqual([]);
-
-    const outputs =
-      isRecord(certificates) && isRecord(certificates.Outputs) ? certificates.Outputs : {};
-    for (const output of Object.values(outputs)) {
-      expect(isRecord(output) ? output.Export : undefined).toBeUndefined();
-    }
-    expect(JSON.stringify(certificates)).not.toContain('CrossRegionExport');
-    expect(JSON.stringify(certificates)).not.toContain('Fn::ImportValue');
-
-    expect(viewerCertificateArns(workload)).toEqual([
-      {
-        'Fn::GetStackOutput': expect.objectContaining({
-          Region: 'us-east-1',
-          StackName: 'TestStack-ViewerCertificates',
-        }),
-      },
-      {
-        'Fn::GetStackOutput': expect.objectContaining({
-          Region: 'us-east-1',
-          StackName: 'TestStack-ViewerCertificates',
-        }),
-      },
-    ]);
+    ).toThrow(/viewer certificate/);
   });
 
   it('leaves ephemeral stages on the CloudFront default certificate', () => {
