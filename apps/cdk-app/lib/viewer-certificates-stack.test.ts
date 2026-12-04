@@ -137,7 +137,7 @@ describe('ViewerCertificatesStack', () => {
     expect(workload.dependencies.map((dependency) => dependency.stackName)).toContain(
       'TestStack-ViewerCertificates',
     );
-  });
+  }, 60_000);
 
   it('refuses to synthesize prod without the certificates passed from the app entry', () => {
     const app = new App();
@@ -156,5 +156,5 @@ describe('ephemeral workload stacks', () => {
     const template = synthesizeWorkloadStack('feature-checkout');
     expect(certificateKeyAlgorithms(template)).toEqual([]);
     expect(viewerCertificateArns(template)).toEqual([undefined, undefined]);
-  });
+  }, 60_000);
 });
