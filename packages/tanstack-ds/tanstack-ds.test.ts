@@ -13,7 +13,7 @@ function runRegistryBuild() {
   execSync('vp exec shadcn build', { cwd: packageRoot, stdio: 'pipe' });
 }
 
-describe('tanstack-ds registry', () => {
+describe('tanstack-ds registry', { timeout: 30_000 }, () => {
   it('registry.json validates against the shadcn registry schema', async () => {
     const [schemaResponse, itemSchemaResponse] = await Promise.all([
       fetch('https://ui.shadcn.com/schema/registry.json'),
