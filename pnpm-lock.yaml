@@ -411,7 +411,7 @@ importers:
         version: 1.1.1(@tanstack/ai@1.8.0(zod@4.6.7))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@tanstack/query-db-collection':
         specifier: ^1.5.2
-        version: 1.5.2(@tanstack/db@1.0.0-rc.1.5(typescript@7.0.2))(@tanstack/query-core@5.108.4)(typescript@7.0.2)
+        version: 1.5.4(@tanstack/db@1.0.0-rc.1.5(typescript@7.0.2))(@tanstack/query-core@5.108.4)(typescript@7.0.2)
       '@tanstack/react-db':
         specifier: 1.0.0-rc.1.5
         version: 1.0.0-rc.1.5(react@19.3.1)(typescript@7.0.2)
@@ -3031,12 +3031,15 @@ packages:
   '@tanstack/query-core@5.108.4':
     resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
 
-  '@tanstack/query-db-collection@1.5.2':
-    resolution: {integrity: sha512-N1We6WDnLy5nGctQjtCihc6xBy3nbLMeLLDebouNY3dB01AcsRWh1Cop0/xeJ/47pm9J9+BFz3q9k1NzfAu7VQ==}
+  '@tanstack/query-db-collection@1.5.4':
+    resolution: {integrity: sha512-QUfePtXhaNmSZ/6lodj5L70IbE9OZJezh8IprqD1UTszR9RcnSAK0ddiYCo0pZumkHl/mNF/dBbTZUGfq2GPjg==}
     peerDependencies:
       '@tanstack/db': ^1.0.0-rc.0
       '@tanstack/query-core': ^5.90.15
       typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@tanstack/query-devtools@5.108.4':
     resolution: {integrity: sha512-jSlDCeqn2mqxsGeey4qtFIQlxZNWaKVu1x0wTAf86654rHuh6RLikAFrcDpaQ1EIKUYuL1/FxQtrzfGpd7TeFw==}
@@ -8499,11 +8502,12 @@ snapshots:
 
   '@tanstack/query-core@5.108.4': {}
 
-  '@tanstack/query-db-collection@1.5.2(@tanstack/db@1.0.0-rc.1.5(typescript@7.0.2))(@tanstack/query-core@5.108.4)(typescript@7.0.2)':
+  '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.5(typescript@7.0.2))(@tanstack/query-core@5.108.4)(typescript@7.0.2)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@tanstack/db': 1.0.0-rc.1.5(typescript@7.0.2)
       '@tanstack/query-core': 5.108.4
+    optionalDependencies:
       typescript: 7.0.2
 
   '@tanstack/query-devtools@5.108.4':
