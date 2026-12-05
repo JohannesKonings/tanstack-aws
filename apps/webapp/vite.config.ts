@@ -14,66 +14,43 @@ import { routerCoreSerovalCompat } from '../../tooling/vite/router-core-seroval-
 const packageRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(packageRoot, '../..');
 
-// Vitest resolves this config with command `serve` and mode `test`.
-// `tanstackStart()` compiles that run and leaves its dev server out.
-// CDK stack lookup and Nitro still configure the dev server, so they stay
-// off only for that Vitest load. `vite dev --mode test` does not set VITEST.
-const isVitestRun = (env: { command: string; mode: string }): boolean =>
-  env.command === 'serve' && env.mode === 'test' && Boolean(process.env.VITEST);
-
-export default defineConfig((env) => {
-  const vitest = isVitestRun(env);
-
-  return {
-    root: packageRoot,
-    publicDir: path.join(repoRoot, 'public'),
-    plugins: [
-      ...(vitest
-        ? []
-        : [cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs })]),
-      devtools({
-        // Ship the devtools shell in production. DevtoolsGate mounts it only
-        // when the `devtools` query param asks for it.
-        removeDevtoolsOnBuild: false,
-      }),
-      routerCoreSerovalCompat(),
-      ...(vitest
-        ? []
-        : [
-            nitro({
-              awsLambda: { streaming: true },
-              preset: 'aws-lambda',
-              output: {
-                dir: path.join(repoRoot, '.output'),
-              },
-            }),
-          ]),
-      tailwindcss(),
-      tanstackStart({
-        importProtection: {
-          behavior: 'error',
+export default defineConfig({
+  root: packageRoot,
+  publicDir: path.join(repoRoot, 'public'),
+  plugins: [
+    cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
+    devtools({
+      // Ship the devtools shell in production. DevtoolsGate mounts it only
+      // when the `devtools` query param asks for it.
+      removeDevtoolsOnBuild: false,
+    }),
+    routerCoreSerovalCompat(),
+    nitro({
+      awsLambda: { streaming: true },
+      preset: 'aws-lambda',
+      output: {
+        dir: path.join(repoRoot, '.output'),
+      },
+    }),
+    tailwindcss(),
+    tanstackStart({
+      importProtection: {
+        behavior: 'error',
+      },
+    }),
+    viteReact({ compiler: true }),
+  ],
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'server',
+          environment: 'node',
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: ['**/node_modules/**', '**/.git/**', '.output/**', '.nitro/**', '.tanstack/**'],
         },
-      }),
-      viteReact({ compiler: true }),
+      },
     ],
-    test: {
-      projects: [
-        {
-          extends: true,
-          test: {
-            name: 'server',
-            environment: 'node',
-            include: ['src/**/*.{test,spec}.{ts,tsx}'],
-            exclude: [
-              '**/node_modules/**',
-              '**/.git/**',
-              '.output/**',
-              '.nitro/**',
-              '.tanstack/**',
-            ],
-          },
-        },
-      ],
-    },
-  };
+  },
 });
