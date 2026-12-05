@@ -14,7 +14,6 @@
     "@aws-sdk/client-cloudformation": "3.1175.0"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
 }

@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "drizzle-kit": "1.0.0-rc.5-5935859",
-    "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
 }

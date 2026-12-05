@@ -17,7 +17,6 @@
   "devDependencies": {
     "ajv": "^8.20.0",
     "shadcn": "^4.23.1",
-    "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
 }
