@@ -183,9 +183,6 @@ settings:
 
 catalogs:
   default:
-    typescript:
-      specifier: 7.0.2
-      version: 7.0.2
     vite:
       specifier: npm:@voidzero-dev/vite-plus-core@8.3.8001
       version: 8.3.8001
@@ -288,9 +285,6 @@ importers:
       tsrs:
         specifier: 7.1.0-beta.tsrs5
         version: 7.1.0-beta.tsrs5
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)'
@@ -315,9 +309,6 @@ importers:
       constructs:
         specifier: ^10.8.1
         version: 10.8.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       varlock:
         specifier: ^1.25.0
         version: 1.25.0
@@ -349,9 +340,6 @@ importers:
       constructs:
         specifier: ^10.6.0
         version: 10.8.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       varlock:
         specifier: ^1.25.0
         version: 1.25.0
@@ -530,9 +518,6 @@ importers:
       oxc-transform-react:
         specifier: ^0.156.0
         version: 0.156.0
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
@@ -600,9 +585,6 @@ importers:
       oxc-transform-react:
         specifier: ^0.156.0
         version: 0.156.0
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
@@ -631,9 +613,6 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.5-5935859
         version: 1.0.0-rc.5-5935859
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
@@ -644,9 +623,6 @@ importers:
         specifier: 3.1175.0
         version: 3.1175.0
     devDependencies:
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
@@ -659,9 +635,6 @@ importers:
       shadcn:
         specifier: ^4.23.1
         version: 4.23.1(supports-color@7.2.0)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.0.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1)
