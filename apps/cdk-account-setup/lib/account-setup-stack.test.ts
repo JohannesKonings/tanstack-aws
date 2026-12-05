@@ -108,9 +108,17 @@ function iamRolesByLogicalId(template: Template): Map<string, Record<string, unk
   return roles;
 }
 
-function expectAccountLogRetentionPolicyDeferred(template: Template) {
+function expectAccountLogRetentionPolicy(template: Template) {
   template.resourceCountIs('Custom::AWS', 0);
   expect(JSON.stringify(template.toJSON())).not.toContain('putAccountPolicy');
+  template.resourceCountIs('AWS::Logs::AccountPolicy', 1);
+  template.hasResourceProperties('AWS::Logs::AccountPolicy', {
+    PolicyName: 'account-log-retention',
+    PolicyType: 'RETENTION_POLICY',
+    PolicyDocument: '{"retentionInDays":30,"enforcementMode":"RETROACTIVE"}',
+    Scope: Match.absent(),
+    SelectionCriteria: Match.absent(),
+  });
 }
 
 describe('resolveAccountSetupEnv', () => {
@@ -420,10 +428,10 @@ describe('AccountSetupStack', () => {
     );
   });
 
-  it('defers the account-level log retention policy until CloudFormation supports it', () => {
+  it('sets a 30-day retroactive account-level log retention policy', () => {
     const stack = accountSetupStack('us-east-1');
 
-    expectAccountLogRetentionPolicyDeferred(Template.fromStack(stack));
+    expectAccountLogRetentionPolicy(Template.fromStack(stack));
   });
 
   it('does not create agent spaces', () => {
@@ -624,8 +632,8 @@ describe('WorkloadRegionAccountSetupStack', () => {
     expect(forwardingViolations(new ServerlessChecks().validateScope(stack))).toEqual([]);
   });
 
-  it('defers the account-level log retention policy until CloudFormation supports it', () => {
-    expectAccountLogRetentionPolicyDeferred(Template.fromStack(workloadRegionStack()));
+  it('sets a 30-day retroactive account-level log retention policy', () => {
+    expectAccountLogRetentionPolicy(Template.fromStack(workloadRegionStack()));
   });
 
   it('creates a Security Agent application and a space named tanstack-aws-security', () => {
@@ -1099,7 +1107,7 @@ describe('WorkloadRegionAccountSetupStack', () => {
 });
 
 function expectSharedWorkloadResources(template: Template) {
-  expectAccountLogRetentionPolicyDeferred(template);
+  expectAccountLogRetentionPolicy(template);
   template.resourceCountIs('AWS::CloudWatch::Domain', 1);
   template.hasResourceProperties('AWS::CloudWatch::Domain', {
     Name: 'tanstack-aws',

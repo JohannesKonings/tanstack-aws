@@ -68,6 +68,14 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
     },
   },
   "Resources": {
+    "AccountLogRetentionPolicyCD2A5DD8": {
+      "Properties": {
+        "PolicyDocument": "{"retentionInDays":30,"enforcementMode":"RETROACTIVE"}",
+        "PolicyName": "account-log-retention",
+        "PolicyType": "RETENTION_POLICY",
+      },
+      "Type": "AWS::Logs::AccountPolicy",
+    },
     "GitHubActionsOidcSetupDeployRole65CF1EFE": {
       "Properties": {
         "AssumeRolePolicyDocument": {
@@ -613,6 +621,14 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
     },
   },
   "Resources": {
+    "AccountLogRetentionPolicyCD2A5DD8": {
+      "Properties": {
+        "PolicyDocument": "{"retentionInDays":30,"enforcementMode":"RETROACTIVE"}",
+        "PolicyName": "account-log-retention",
+        "PolicyType": "RETENTION_POLICY",
+      },
+      "Type": "AWS::Logs::AccountPolicy",
+    },
     "AgentSpacesApplication6072E980": {
       "DependsOn": [
         "AgentSpacesApplicationRoleDefaultPolicyA0431784",

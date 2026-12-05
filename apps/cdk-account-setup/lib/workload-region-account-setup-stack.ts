@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import type { IKey } from 'aws-cdk-lib/aws-kms';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
+import { AccountLogRetentionPolicy } from './constructs/AccountLogRetentionPolicy.ts';
 import { AgentSpaces } from './constructs/AgentSpaces.ts';
 import { CloudWatchOmniSetup } from './constructs/CloudWatchOmniSetup.ts';
 import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
@@ -21,8 +22,7 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: WorkloadRegionAccountSetupStackProps) {
     super(scope, id, props);
 
-    // Deferred until CloudFormation AWS::Logs::AccountPolicy supports RETENTION_POLICY.
-    // new AccountLogRetentionPolicy(this, 'AccountLogRetentionPolicy');
+    new AccountLogRetentionPolicy(this, 'AccountLogRetentionPolicy');
 
     new AgentSpaces(this, 'AgentSpaces', {
       securityAgent: props.securityAgent ?? true,

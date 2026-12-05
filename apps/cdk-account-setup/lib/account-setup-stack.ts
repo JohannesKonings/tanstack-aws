@@ -1,6 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { cursorOidcConfig, exactCursorOidcSubject, githubActionsOidcConfig } from './app-config.ts';
+import { AccountLogRetentionPolicy } from './constructs/AccountLogRetentionPolicy.ts';
 import { GitHubActionsOidcSetup } from './constructs/GitHubActionsOidcSetup.ts';
 import { GrokBotOpsReadOnlySetup } from './constructs/GrokBotOpsReadOnlySetup.ts';
 
@@ -13,8 +14,7 @@ export class AccountSetupStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: AccountSetupStackProps) {
     super(scope, id, props);
 
-    // Deferred until CloudFormation AWS::Logs::AccountPolicy supports RETENTION_POLICY.
-    // new AccountLogRetentionPolicy(this, 'AccountLogRetentionPolicy');
+    new AccountLogRetentionPolicy(this, 'AccountLogRetentionPolicy');
 
     const gitHubActionsOidcSetup = new GitHubActionsOidcSetup(this, 'GitHubActionsOidcSetup', {
       config: githubActionsOidcConfig,
