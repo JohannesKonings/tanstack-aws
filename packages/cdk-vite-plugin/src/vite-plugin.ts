@@ -32,6 +32,11 @@ type CdkDevServerOptions = {
 /** Copy `awsRegion` and stack outputs into the dev server. A failed or incomplete lookup leaves stack outputs unset. */
 export const cdkDevServer = (options: CdkDevServerOptions): Plugin => ({
   name: 'tanstack-aws-cdk-dev-server',
+  // Serve only. Skip the Vitest config load (serve, mode `test`, and VITEST),
+  // the same case as `isVitestRun` in `@tanstack/start-plugin-core`.
+  // `vite dev --mode test` does not set VITEST, so the lookup still runs.
+  apply: (_config, env) =>
+    env.command === 'serve' && !(env.mode === 'test' && Boolean(process.env.VITEST)),
   async config(_config, env) {
     if (env.command !== 'serve') {
       return;

@@ -11,41 +11,46 @@ import { webappServerOutputs } from '../../apps/cdk-app/lib/webapp-server-enviro
 import { WORKLOAD_REGION } from '../../lib/workload-region.ts';
 import { routerCoreSerovalCompat } from '../../tooling/vite/router-core-seroval-compat.ts';
 
-const isVitest = Boolean(process.env.VITEST);
 const packageRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(packageRoot, '../..');
 
 export default defineConfig({
   root: packageRoot,
   publicDir: path.join(repoRoot, 'public'),
+  plugins: [
+    cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
+    devtools({
+      // Ship the devtools shell in production. DevtoolsGate mounts it only
+      // when the `devtools` query param asks for it.
+      removeDevtoolsOnBuild: false,
+    }),
+    routerCoreSerovalCompat(),
+    nitro({
+      awsLambda: { streaming: true },
+      preset: 'aws-lambda',
+      output: {
+        dir: path.join(repoRoot, '.output'),
+      },
+    }),
+    tailwindcss(),
+    tanstackStart({
+      importProtection: {
+        behavior: 'error',
+      },
+    }),
+    viteReact({ compiler: true }),
+  ],
   test: {
-    environment: 'node',
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['**/node_modules/**', '**/.git/**', '.output/**', '.nitro/**', '.tanstack/**'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'server',
+          environment: 'node',
+          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          exclude: ['**/node_modules/**', '**/.git/**', '.output/**', '.nitro/**', '.tanstack/**'],
+        },
+      },
+    ],
   },
-  plugins: isVitest
-    ? []
-    : [
-        cdkDevServer({ awsRegion: WORKLOAD_REGION, outputs: webappServerOutputs }),
-        devtools({
-          // Ship the devtools shell in production. DevtoolsGate mounts it only
-          // when the `devtools` query param asks for it.
-          removeDevtoolsOnBuild: false,
-        }),
-        routerCoreSerovalCompat(),
-        nitro({
-          awsLambda: { streaming: true },
-          preset: 'aws-lambda',
-          output: {
-            dir: path.join(repoRoot, '.output'),
-          },
-        }),
-        tailwindcss(),
-        tanstackStart({
-          importProtection: {
-            behavior: 'error',
-          },
-        }),
-        viteReact({ compiler: true }),
-      ],
 });
