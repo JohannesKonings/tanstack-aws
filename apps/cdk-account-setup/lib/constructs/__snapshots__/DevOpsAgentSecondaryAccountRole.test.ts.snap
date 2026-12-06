@@ -1,0 +1,119 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`DevOpsAgentSecondaryAccountRole > trusts one ops-account agent space and can create the Resource Explorer service-linked role 1`] = `
+{
+  "Parameters": {
+    "BootstrapVersion": {
+      "Default": "/cdk-bootstrap/hnb659fds/version",
+      "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]",
+      "Type": "AWS::SSM::Parameter::Value<String>",
+    },
+  },
+  "Resources": {
+    "DevOpsAgentSecondaryAccountRole0E7470BF": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_SPACE_ARN::}}",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "aidevops.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Role the ops-account DevOps Agent space assumes in this source account.",
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/AIDevOpsAgentAccessPolicy",
+              ],
+            ],
+          },
+        ],
+        "RoleName": "DevOpsAgentRole-SecondaryAccount",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "DevOpsAgentSecondaryAccountRoleAllowCreateServiceLinkedRolesF83F3D0F": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "iam:CreateServiceLinkedRole",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":role/aws-service-role/resource-explorer-2.amazonaws.com/AWSServiceRoleForResourceExplorer",
+                  ],
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AllowCreateServiceLinkedRoles",
+        "Roles": [
+          {
+            "Ref": "DevOpsAgentSecondaryAccountRole0E7470BF",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+  },
+  "Rules": {
+    "CheckBootstrapVersion": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Contains": [
+                  [
+                    "1",
+                    "2",
+                    "3",
+                    "4",
+                    "5",
+                  ],
+                  {
+                    "Ref": "BootstrapVersion",
+                  },
+                ],
+              },
+            ],
+          },
+          "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI.",
+        },
+      ],
+    },
+  },
+}
+`;

@@ -10,6 +10,8 @@ this repository can rely on.
   assume
 - Cursor OIDC provider and `GrokBotOpsReadOnlyRole` for the Grok Bot ops
   assistant
+- `DevOpsAgentRole-SecondaryAccount`, the role the ops-account DevOps Agent
+  space assumes in this source account
 - EventBridge forwarding of CloudWatch `ALARM` events in `us-east-2` to the
   Grok Bot ops webhook
 - Shared Aurora PostgreSQL Serverless v2 cluster (workload-region stack in
@@ -119,6 +121,44 @@ Create both keys on the foundation stack's `envs` secret before deploying the
 workload-region account setup stack. That stack depends on
 `AccountFoundationStack` and deploys with the other account setup stacks.
 
+### DevOps Agent secondary account role
+
+`WorkloadRegionAccountSetupStack` creates IAM role
+`DevOpsAgentRole-SecondaryAccount`. The ops account's DevOps Agent space
+assumes it. The associations in that account already use this role name.
+
+The role is created once, from this account-level stack. It is not created
+from a per-branch workload stack, and it is not the assumable role of the
+local DevOps Agent space (`tanstack-aws-devops`). Turning that local space
+off leaves this role in place.
+
+Trust:
+
+- Principal `aidevops.amazonaws.com`, action `sts:AssumeRole`
+- `aws:SourceAccount` equals the ops account id
+- `aws:SourceArn` equals that one agent space ARN (`ArnLike`, not
+  `agentspace/*`)
+
+Permissions are AWS managed `AIDevOpsAgentAccessPolicy`, plus inline policy
+`AllowCreateServiceLinkedRoles` (`iam:CreateServiceLinkedRole` on this
+account's Resource Explorer service-linked role).
+
+The ops account id and the agent space ARN are not in this repository. Both
+are keys in the `envs` secret in `us-east-2`. Varlock loads them at synth.
+CloudFormation resolves the same keys when this stack deploys, as dynamic
+references on the trust policy. The synthesized template does not contain
+the values.
+
+| Key                                  | Format                                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `DEVOPS_AGENT_MONITORING_ACCOUNT_ID` | 12-digit ops account id.                                                                       |
+| `DEVOPS_AGENT_SPACE_ARN`             | `arn:aws:aidevops:<region>:<ops-account-id>:agentspace/<space-id>`. The account id must match. |
+
+Synth fails when either key is missing, when the account id is not 12 digits,
+when the ARN is not one exact agent space (a wildcard fails), or when the
+account id inside the ARN is not the ops account id. Create both keys before
+the next account setup deploy. Output is `DevOpsAgentSecondaryAccountRoleArn`.
+
 ### Shared Aurora SSM Parameters
 
 The workload-region account setup stack publishes connection metadata for
@@ -159,8 +199,8 @@ Required deployment order across the repository:
    creates `alias/account` and the `envs` secret
 3. Workload region account setup stack (`WorkloadRegionAccountSetupStack`,
    `us-east-2`), which encrypts Aurora storage and the credentials secret with
-   that key, and forwards CloudWatch alarms using the webhook URL and token
-   from that secret
+   that key, creates `DevOpsAgentRole-SecondaryAccount`, and forwards
+   CloudWatch alarms using the webhook URL and token from that secret
 4. Application workload stacks (`TanstackAwsStack-*`, automated through main
    application deploy workflows)
 
@@ -183,6 +223,8 @@ AWS credentials are a prerequisite; the command fails when they are missing.
 - `CLOUDWATCH_OMNI_ADMIN_ROLE`
 - `API_CURSOR_SUB`
 - `DB_FROM_SNAPSHOT_ARN`
+- `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`
+- `DEVOPS_AGENT_SPACE_ARN`
 
 `AWS_REGION` is optional and ignored for stack region placement. Regions are
 centrally defined in `lib/workload-region.ts`.
@@ -195,15 +237,19 @@ The secret value is a JSON object:
   "CLOUDWATCH_OMNI_ADMIN_ROLE": "AWSReservedSSO_AdministratorAccess_example",
   "API_CURSOR_SUB": "user:000000000",
   "DB_FROM_SNAPSHOT_ARN": "arn:aws:rds:us-east-2:123456789012:cluster-snapshot:tanstackaws-account-key",
+  "DEVOPS_AGENT_MONITORING_ACCOUNT_ID": "111111111111",
+  "DEVOPS_AGENT_SPACE_ARN": "arn:aws:aidevops:us-east-1:111111111111:agentspace/example-space",
   "GROK_BOT_ALARM_WEBHOOK_URL": "https://example.com/grok-bot-alarms",
   "GROK_BOT_ALARM_WEBHOOK_TOKEN": "replace-me"
 }
 ```
 
 Varlock reads `AWS_ACCOUNT_ID`, `CLOUDWATCH_OMNI_ADMIN_ROLE`, `API_CURSOR_SUB`,
-and `DB_FROM_SNAPSHOT_ARN`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
-`GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves those two keys when the
-workload-region account setup stack deploys. `DB_FROM_SNAPSHOT_ARN` is the
+`DB_FROM_SNAPSHOT_ARN`, `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`, and
+`DEVOPS_AGENT_SPACE_ARN`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
+`GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves the webhook keys, and
+the same two DevOps Agent keys, when the workload-region account setup stack
+deploys. `DB_FROM_SNAPSHOT_ARN` is the
 Aurora cluster snapshot the workload-region cluster is created from. Set
 `CLOUDWATCH_OMNI_ADMIN_ROLE` to an
 IAM role ARN, or to an `AWSReservedSSO_` role name, to grant that role Space
@@ -213,7 +259,7 @@ creates the space.
 CDK does not write secret values. `resolveAccountSetupEnv` throws when a
 required value is missing. Set them in the `envs` secret. A repository `.env`
 value is used only when that variable is not already set. The subject, snapshot
-ARN, and webhook values in the example are placeholders.
+ARN, DevOps Agent values, and webhook values in the example are placeholders.
 
 ## Usage
 
@@ -223,9 +269,11 @@ From the repository root:
 vp run cdk:account -- synth
 ```
 
-Synth fails when `API_CURSOR_SUB` or `DB_FROM_SNAPSHOT_ARN` is missing from the
-environment Varlock loads. The webhook URL and token are not part of that
-check.
+Synth fails when `API_CURSOR_SUB`, `DB_FROM_SNAPSHOT_ARN`,
+`DEVOPS_AGENT_MONITORING_ACCOUNT_ID`, or `DEVOPS_AGENT_SPACE_ARN` is missing
+from the environment Varlock loads. The webhook URL and token are not part of
+that check. The DevOps Agent values are checked for shape and are not copied
+into the template.
 
 Deploy the account setup stacks locally:
 
