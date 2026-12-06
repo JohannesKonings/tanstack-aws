@@ -588,6 +588,15 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         ],
       },
     },
+    "OpsAgentSecondaryAccountRoleArn": {
+      "Description": "Role the ops account Ops Agent spaces assume in this source account.",
+      "Value": {
+        "Fn::GetAtt": [
+          "OpsAgentSecondaryAccountRoleECA0CB9F",
+          "Arn",
+        ],
+      },
+    },
     "SharedAuroraClusterArn": {
       "Description": "Shared Aurora PostgreSQL cluster ARN.",
       "Value": {
@@ -1335,6 +1344,83 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "OpsAgentSecondaryAccountRoleAllowCreateServiceLinkedRoles4CDA7DC6": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "iam:CreateServiceLinkedRole",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":role/aws-service-role/resource-explorer-2.amazonaws.com/AWSServiceRoleForResourceExplorer",
+                  ],
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AllowCreateServiceLinkedRoles",
+        "Roles": [
+          {
+            "Ref": "OpsAgentSecondaryAccountRoleECA0CB9F",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "OpsAgentSecondaryAccountRoleECA0CB9F": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "aidevops.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Role the ops account Ops Agent spaces assume in this source account.",
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/AIDevOpsAgentAccessPolicy",
+              ],
+            ],
+          },
+        ],
+        "RoleName": "DevOpsAgentRole-SecondaryAccount",
+      },
+      "Type": "AWS::IAM::Role",
     },
     "SharedAuroraClusterArnParameterD7B51CC3": {
       "Properties": {

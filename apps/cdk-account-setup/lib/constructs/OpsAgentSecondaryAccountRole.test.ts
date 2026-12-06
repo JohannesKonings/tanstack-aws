@@ -1,0 +1,115 @@
+import { Stack } from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import { AwsSolutionsChecks, ServerlessChecks } from 'cdk-nag';
+import { describe, expect, it } from 'vite-plus/test';
+import { snapshotSafeTemplate } from '../../../../tooling/cdk-snapshot.ts';
+import { OPS_AGENT_SPACE_REGION } from '../app-config.ts';
+import { createAccountSetupApp } from '../cdk-app.ts';
+import { OpsAgentSecondaryAccountRole } from './OpsAgentSecondaryAccountRole.ts';
+
+const MONITORING_ACCOUNT_ID = '111111111111';
+const STACK_REGION = 'eu-west-1';
+const MONITORING_ACCOUNT_REFERENCE =
+  '{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}';
+const RESOURCE_EXPLORER_ROLE_SUFFIX =
+  ':role/aws-service-role/resource-explorer-2.amazonaws.com/AWSServiceRoleForResourceExplorer';
+
+function setup(monitoringAccountId: string = MONITORING_ACCOUNT_ID): {
+  stack: Stack;
+  role: OpsAgentSecondaryAccountRole;
+} {
+  const app = createAccountSetupApp();
+  const stack = new Stack(app, 'Test', {
+    env: { account: '123456789012', region: STACK_REGION },
+  });
+  const role = new OpsAgentSecondaryAccountRole(stack, 'OpsAgentSecondaryAccountRole', {
+    monitoringAccountId,
+  });
+  return { stack, role };
+}
+
+describe('OpsAgentSecondaryAccountRole', () => {
+  it('trusts every agent space in the ops account and can create the Resource Explorer service-linked role', () => {
+    const { stack, role } = setup();
+    const template = Template.fromStack(stack);
+
+    expect(role.role.roleArn).toBeDefined();
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'DevOpsAgentRole-SecondaryAccount',
+      Description: 'Role the ops account Ops Agent spaces assume in this source account.',
+      ManagedPolicyArns: [
+        {
+          'Fn::Join': [
+            '',
+            ['arn:', { Ref: 'AWS::Partition' }, ':iam::aws:policy/AIDevOpsAgentAccessPolicy'],
+          ],
+        },
+      ],
+      AssumeRolePolicyDocument: {
+        Statement: [
+          {
+            Action: 'sts:AssumeRole',
+            Effect: 'Allow',
+            Principal: { Service: 'aidevops.amazonaws.com' },
+            Condition: {
+              StringEquals: {
+                'aws:SourceAccount': MONITORING_ACCOUNT_REFERENCE,
+              },
+              ArnLike: {
+                'aws:SourceArn': `arn:aws:aidevops:${OPS_AGENT_SPACE_REGION}:${MONITORING_ACCOUNT_REFERENCE}:agentspace/*`,
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyName: 'AllowCreateServiceLinkedRoles',
+      PolicyDocument: {
+        Statement: [
+          {
+            Effect: 'Allow',
+            Action: 'iam:CreateServiceLinkedRole',
+            Resource: {
+              'Fn::Join': [
+                '',
+                [
+                  'arn:',
+                  { Ref: 'AWS::Partition' },
+                  ':iam::',
+                  { Ref: 'AWS::AccountId' },
+                  RESOURCE_EXPLORER_ROLE_SUFFIX,
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    });
+
+    const templateJson = template.toJSON();
+    const resourcesJson = JSON.stringify(templateJson.Resources);
+    expect(resourcesJson).not.toContain(MONITORING_ACCOUNT_ID);
+    expect(resourcesJson).not.toContain(STACK_REGION);
+    expect(resourcesJson).not.toContain('123456789012');
+    expect(resourcesJson).toContain(
+      `arn:aws:aidevops:${OPS_AGENT_SPACE_REGION}:${MONITORING_ACCOUNT_REFERENCE}:agentspace/*`,
+    );
+    expect(snapshotSafeTemplate(templateJson)).toMatchSnapshot();
+  });
+
+  it('rejects a monitoring account id that is not 12 digits', () => {
+    expect(() => setup('11111111111')).toThrow(
+      'OPS_AGENT_MONITORING_ACCOUNT_ID must be a 12-digit AWS account ID.',
+    );
+  });
+
+  it('passes cdk-nag for the secondary account role', () => {
+    const { stack } = setup();
+    Template.fromStack(stack);
+
+    expect(new AwsSolutionsChecks().validateScope(stack).violations).toEqual([]);
+    expect(new ServerlessChecks().validateScope(stack).violations).toEqual([]);
+  });
+});

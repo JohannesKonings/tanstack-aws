@@ -6,6 +6,7 @@ import { AccountLogRetentionPolicy } from './constructs/AccountLogRetentionPolic
 import { AgentSpaces } from './constructs/AgentSpaces.ts';
 import { CloudWatchOmniSetup } from './constructs/CloudWatchOmniSetup.ts';
 import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
+import { OpsAgentSecondaryAccountRole } from './constructs/OpsAgentSecondaryAccountRole.ts';
 import { SharedAuroraPostgresServerlessV2 } from './constructs/SharedAuroraPostgresServerlessV2.ts';
 
 export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
@@ -16,6 +17,8 @@ export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
   readonly encryptionKey: IKey;
   /** Cluster snapshot copied onto `encryptionKey`. The cluster is created from this snapshot. */
   readonly auroraSnapshotIdentifier: string;
+  /** Ops account whose Ops Agent spaces assume the secondary account role. Checked at synth. The trust policy reads the same `envs` key at deploy. */
+  readonly opsAgentMonitoringAccountId: string;
 };
 
 export class WorkloadRegionAccountSetupStack extends cdk.Stack {
@@ -27,6 +30,23 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
     new AgentSpaces(this, 'AgentSpaces', {
       securityAgent: props.securityAgent ?? true,
       devopsAgent: props.devopsAgent ?? true,
+    });
+
+    // IAM is global. This is the account-level stack in us-east-2, the region
+    // of the `envs` secret. AccountSetupStack is in us-east-1, where that
+    // secret cannot be resolved. The role is not part of the local agent space
+    // and stays when `devopsAgent` is false.
+    const opsAgentSecondaryAccountRole = new OpsAgentSecondaryAccountRole(
+      this,
+      'OpsAgentSecondaryAccountRole',
+      {
+        monitoringAccountId: props.opsAgentMonitoringAccountId,
+      },
+    );
+
+    new cdk.CfnOutput(this, 'OpsAgentSecondaryAccountRoleArn', {
+      value: opsAgentSecondaryAccountRole.role.roleArn,
+      description: 'Role the ops account Ops Agent spaces assume in this source account.',
     });
 
     const sharedAurora = new SharedAuroraPostgresServerlessV2(

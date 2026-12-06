@@ -6,13 +6,25 @@ const IAM_ROLE_ARN_PATTERN = /^arn:aws[a-zA-Z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$
 const SSO_ROLE_NAME_PATTERN = /^AWSReservedSSO_[\w+=,.@-]{1,64}$/;
 const DB_CLUSTER_SNAPSHOT_ARN_PATTERN =
   /^arn:aws[a-zA-Z-]*:rds:[a-z0-9-]+:\d{12}:cluster-snapshot:\S+$/;
+/** JSON key in the us-east-2 `envs` secret. Varlock loads it, and the role trust references it. */
+export const OPS_AGENT_MONITORING_ACCOUNT_ID_ENV = 'OPS_AGENT_MONITORING_ACCOUNT_ID' as const;
+/**
+ * Region of the ops-account Ops Agent spaces.
+ * The source ARN uses this constant. It is not the stack's region.
+ */
+export const OPS_AGENT_SPACE_REGION = 'us-east-2' as const;
 
 function optionalEnvString(value: unknown): unknown {
   return value === undefined || value === null || value === '' ? undefined : value;
 }
 
 function requiredEnv(
-  name: 'AWS_ACCOUNT_ID' | 'CLOUDWATCH_OMNI_ADMIN_ROLE' | 'API_CURSOR_SUB' | 'DB_FROM_SNAPSHOT_ARN',
+  name:
+    | 'AWS_ACCOUNT_ID'
+    | 'CLOUDWATCH_OMNI_ADMIN_ROLE'
+    | 'API_CURSOR_SUB'
+    | 'DB_FROM_SNAPSHOT_ARN'
+    | typeof OPS_AGENT_MONITORING_ACCOUNT_ID_ENV,
 ) {
   return z.preprocess(
     (value) => value ?? '',
@@ -58,6 +70,14 @@ export const accountSetupEnvSchema = z
         )
         .describe('Aurora cluster snapshot ARN encrypted with the account key.'),
     ),
+    OPS_AGENT_MONITORING_ACCOUNT_ID: requiredEnv(OPS_AGENT_MONITORING_ACCOUNT_ID_ENV).pipe(
+      z.string().superRefine((value, ctx) => {
+        const message = opsAgentMonitoringAccountIdError(value);
+        if (message) {
+          ctx.addIssue({ code: 'custom', message });
+        }
+      }),
+    ),
   })
   .transform((env, ctx) => {
     const adminRoleArn = cloudWatchOmniAdminRoleArn(
@@ -80,6 +100,7 @@ export const accountSetupEnvSchema = z
       CLOUDWATCH_OMNI_ADMIN_ROLE_ARN: adminRoleArn,
       API_CURSOR_SUB: env.API_CURSOR_SUB,
       DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
+      OPS_AGENT_MONITORING_ACCOUNT_ID: env.OPS_AGENT_MONITORING_ACCOUNT_ID,
     };
   });
 
@@ -136,6 +157,25 @@ export function exactCursorOidcSubject(subject: string): string {
   return subject;
 }
 
+/**
+ * Ops account id allowed to assume `DevOpsAgentRole-SecondaryAccount`.
+ * Throws when the value is not 12 digits. The message does not echo the value.
+ */
+export function opsAgentMonitoringAccountId(monitoringAccountId: string): string {
+  const message = opsAgentMonitoringAccountIdError(monitoringAccountId);
+  if (message) {
+    throw new Error(message);
+  }
+  return monitoringAccountId.trim();
+}
+
+function opsAgentMonitoringAccountIdError(monitoringAccountId: string): string | undefined {
+  if (!AWS_ACCOUNT_ID_PATTERN.test(monitoringAccountId.trim())) {
+    return 'OPS_AGENT_MONITORING_ACCOUNT_ID must be a 12-digit AWS account ID.';
+  }
+  return undefined;
+}
+
 function oidcSubjectError(subject: string): string | undefined {
   if (!EXACT_OIDC_SUBJECT_PATTERN.test(subject)) {
     return `API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received ${JSON.stringify(subject)}.`;
@@ -163,6 +203,7 @@ export function resolveAccountSetupEnv(
     CLOUDWATCH_OMNI_ADMIN_ROLE: env.CLOUDWATCH_OMNI_ADMIN_ROLE,
     API_CURSOR_SUB: env.API_CURSOR_SUB,
     DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
+    OPS_AGENT_MONITORING_ACCOUNT_ID: env.OPS_AGENT_MONITORING_ACCOUNT_ID,
   };
 
   const parsedEnv = accountSetupEnvSchema.safeParse(envWithFallbacks);

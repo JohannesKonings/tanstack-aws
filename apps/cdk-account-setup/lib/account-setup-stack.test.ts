@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { PolicyValidationPluginReport } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { AwsSolutionsChecks, ServerlessChecks } from 'cdk-nag';
@@ -16,11 +19,13 @@ const OMNI_ADMIN_ROLE_ARN = `arn:aws:iam::${ACCOUNT_ID}:role/aws-reserved/sso.am
 const TEST_CURSOR_OIDC_SUBJECT = 'user:000000000';
 const DB_FROM_SNAPSHOT_ARN =
   'arn:aws:rds:us-east-2:123456789012:cluster-snapshot:tanstackaws-account-key';
+const OPS_AGENT_MONITORING_ACCOUNT_ID = '111111111111';
 const WEBHOOK_URL_REFERENCE =
   '{{resolve:secretsmanager:envs:SecretString:GROK_BOT_ALARM_WEBHOOK_URL::}}';
 const SECRET_ENV = {
   API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
   DB_FROM_SNAPSHOT_ARN,
+  OPS_AGENT_MONITORING_ACCOUNT_ID,
 } as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,6 +58,7 @@ function workloadRegionStack(
     devopsAgent?: boolean;
     cloudWatchOmniAdminRoleArn?: string;
     auroraSnapshotIdentifier?: string;
+    opsAgentMonitoringAccountId?: string;
   } = {},
 ): WorkloadRegionAccountSetupStack {
   const app = createAccountSetupApp();
@@ -70,6 +76,8 @@ function workloadRegionStack(
     cloudWatchOmniAdminRoleArn:
       props.cloudWatchOmniAdminRoleArn ?? 'arn:aws:iam::123456789012:role/CloudWatchOmniAdminRole',
     encryptionKey: foundation.key,
+    opsAgentMonitoringAccountId:
+      props.opsAgentMonitoringAccountId ?? OPS_AGENT_MONITORING_ACCOUNT_ID,
     ...props,
     auroraSnapshotIdentifier: props.auroraSnapshotIdentifier ?? DB_FROM_SNAPSHOT_ARN,
   });
@@ -234,6 +242,7 @@ describe('resolveAccountSetupEnv', () => {
         AWS_REGION: 'us-east-2',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
         API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
+        OPS_AGENT_MONITORING_ACCOUNT_ID,
       }),
     ).toThrow('Missing required environment variable: DB_FROM_SNAPSHOT_ARN');
   });
@@ -246,6 +255,7 @@ describe('resolveAccountSetupEnv', () => {
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
         API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
         DB_FROM_SNAPSHOT_ARN: 'tanstackaws-account-key',
+        OPS_AGENT_MONITORING_ACCOUNT_ID,
       }),
     ).toThrow('DB_FROM_SNAPSHOT_ARN must be an RDS cluster snapshot ARN');
   });
@@ -288,6 +298,7 @@ describe('resolveAccountSetupEnv', () => {
         AWS_ACCOUNT_ID: '123456789012',
         CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
         DB_FROM_SNAPSHOT_ARN,
+        OPS_AGENT_MONITORING_ACCOUNT_ID,
       }),
     ).toThrow('Missing required environment variable: API_CURSOR_SUB');
   });
@@ -303,6 +314,38 @@ describe('resolveAccountSetupEnv', () => {
     ).toThrow(
       'API_CURSOR_SUB must be an exact OIDC sub with no whitespace or wildcards. Received "user:*".',
     );
+  });
+
+  it('throws when OPS_AGENT_MONITORING_ACCOUNT_ID is missing', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        API_CURSOR_SUB: TEST_CURSOR_OIDC_SUBJECT,
+        DB_FROM_SNAPSHOT_ARN,
+      }),
+    ).toThrow('Missing required environment variable: OPS_AGENT_MONITORING_ACCOUNT_ID');
+  });
+
+  it('throws when OPS_AGENT_MONITORING_ACCOUNT_ID is not 12 digits', () => {
+    expect(() =>
+      resolveAccountSetupEnv({
+        AWS_ACCOUNT_ID: '123456789012',
+        CLOUDWATCH_OMNI_ADMIN_ROLE: OMNI_ADMIN_ROLE_NAME,
+        ...SECRET_ENV,
+        OPS_AGENT_MONITORING_ACCOUNT_ID: '11111111111',
+      }),
+    ).toThrow('OPS_AGENT_MONITORING_ACCOUNT_ID must be a 12-digit AWS account ID.');
+  });
+
+  it('reads the Ops Agent account id from the envs secret schema', () => {
+    const schema = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../.env.schema'),
+      'utf8',
+    );
+    expect(schema).toContain('awsSecret("envs#OPS_AGENT_MONITORING_ACCOUNT_ID")');
+    expect(schema).not.toContain('DEVOPS_AGENT_SPACE_ID');
+    expect(schema).not.toContain('OPS_AGENT_SPACE_ID');
   });
 });
 
@@ -441,6 +484,7 @@ describe('AccountSetupStack', () => {
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 0);
     template.resourceCountIs('AWS::DevOpsAgent::AgentSpace', 0);
     template.resourceCountIs('AWS::DevOpsAgent::Association', 0);
+    expect(JSON.stringify(template.toJSON())).not.toContain('DevOpsAgentRole-SecondaryAccount');
   });
 
   it('does not create a CloudWatch Omni domain, space, or space operator role', () => {
@@ -799,14 +843,51 @@ describe('WorkloadRegionAccountSetupStack', () => {
 
     const roles = iamRolesByLogicalId(template);
     expect(roles.size).toBe(defaultRoles.size - 2);
+    const secondaryAccountRoles = [...roles.values()].filter(
+      (role) => role.RoleName === 'DevOpsAgentRole-SecondaryAccount',
+    );
+    expect(secondaryAccountRoles).toHaveLength(1);
     for (const role of roles.values()) {
+      if (role.RoleName === 'DevOpsAgentRole-SecondaryAccount') {
+        continue;
+      }
       const document = JSON.stringify(role.AssumeRolePolicyDocument);
       expect(document).not.toContain('aidevops.amazonaws.com');
       expect(document).not.toContain(':root');
     }
-    expect(JSON.stringify(template.toJSON())).not.toContain('AIDevOpsAgentAccessPolicy');
+    expect(JSON.stringify(template.toJSON())).toContain('AIDevOpsAgentAccessPolicy');
     expect(JSON.stringify(template.toJSON())).not.toContain('AIDevOpsOperatorAppAccessPolicy');
     expectSharedWorkloadResources(template);
+  });
+
+  it('creates the Ops Agent secondary account role from the envs secret', () => {
+    const template = Template.fromStack(workloadRegionStack());
+    const resourcesJson = JSON.stringify(template.toJSON().Resources);
+    const sourceAccount =
+      '{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}';
+
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'DevOpsAgentRole-SecondaryAccount',
+      AssumeRolePolicyDocument: {
+        Statement: [
+          {
+            Action: 'sts:AssumeRole',
+            Effect: 'Allow',
+            Principal: { Service: 'aidevops.amazonaws.com' },
+            Condition: {
+              StringEquals: {
+                'aws:SourceAccount': sourceAccount,
+              },
+              ArnLike: {
+                'aws:SourceArn': `arn:aws:aidevops:us-east-2:${sourceAccount}:agentspace/*`,
+              },
+            },
+          },
+        ],
+      },
+    });
+    template.hasOutput('OpsAgentSecondaryAccountRoleArn', {});
+    expect(resourcesJson).not.toContain(OPS_AGENT_MONITORING_ACCOUNT_ID);
   });
 
   it('creates a DevOps Agent space with IAM operator sign-in and a monitor association', () => {

@@ -10,6 +10,8 @@ this repository can rely on.
   assume
 - Cursor OIDC provider and `GrokBotOpsReadOnlyRole` for the Grok Bot ops
   assistant
+- `DevOpsAgentRole-SecondaryAccount`, the role Ops Agent spaces in the ops
+  account assume in this source account
 - EventBridge forwarding of CloudWatch `ALARM` events in `us-east-2` to the
   Grok Bot ops webhook
 - Shared Aurora PostgreSQL Serverless v2 cluster (workload-region stack in
@@ -119,6 +121,52 @@ Create both keys on the foundation stack's `envs` secret before deploying the
 workload-region account setup stack. That stack depends on
 `AccountFoundationStack` and deploys with the other account setup stacks.
 
+### Ops Agent secondary account role
+
+`WorkloadRegionAccountSetupStack` creates IAM role
+`DevOpsAgentRole-SecondaryAccount`. Any Ops Agent space in the ops account can
+assume it. The associations in that account already use this role name. The
+IAM role name, the service principal `aidevops.amazonaws.com`, and the managed
+policy `AIDevOpsAgentAccessPolicy` keep the AWS service names.
+
+The role is created once, from this account-level stack. It is not created
+from a per-branch workload stack, and it is not the assumable role of the
+local agent space (`tanstack-aws-devops`). Turning that local space off leaves
+this role in place.
+
+Trust:
+
+- Principal `aidevops.amazonaws.com`, action `sts:AssumeRole`
+- `aws:SourceAccount` equals the ops account id, so another account cannot
+  assume the role
+- `aws:SourceArn` equals
+  `arn:aws:aidevops:us-east-2:<ops-account-id>:agentspace/*` (`ArnLike`), so
+  every agent space in that ops account can assume the role
+
+The region in that ARN is `OPS_AGENT_SPACE_REGION` (`us-east-2`). It is the
+ops-account agent space region. It is not this stack's region.
+
+Permissions are AWS managed `AIDevOpsAgentAccessPolicy`, plus inline policy
+`AllowCreateServiceLinkedRoles` (`iam:CreateServiceLinkedRole` on this
+account's Resource Explorer service-linked role).
+
+The ops account id is not in this repository. It is one key in the `envs`
+secret in `us-east-2`. Varlock loads it at synth. CloudFormation resolves the
+same key when this stack deploys. `aws:SourceAccount` is that dynamic
+reference. `aws:SourceArn` embeds it:
+
+`arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/*`
+
+The synthesized template does not contain the account id.
+
+| Key                               | Format                   |
+| --------------------------------- | ------------------------ |
+| `OPS_AGENT_MONITORING_ACCOUNT_ID` | 12-digit ops account id. |
+
+Synth fails when the key is missing or is not 12 digits. Create the key
+before the next account setup deploy. Output is
+`OpsAgentSecondaryAccountRoleArn`.
+
 ### Shared Aurora SSM Parameters
 
 The workload-region account setup stack publishes connection metadata for
@@ -159,8 +207,8 @@ Required deployment order across the repository:
    creates `alias/account` and the `envs` secret
 3. Workload region account setup stack (`WorkloadRegionAccountSetupStack`,
    `us-east-2`), which encrypts Aurora storage and the credentials secret with
-   that key, and forwards CloudWatch alarms using the webhook URL and token
-   from that secret
+   that key, creates `DevOpsAgentRole-SecondaryAccount`, and forwards
+   CloudWatch alarms using the webhook URL and token from that secret
 4. Application workload stacks (`TanstackAwsStack-*`, automated through main
    application deploy workflows)
 
@@ -183,6 +231,7 @@ AWS credentials are a prerequisite; the command fails when they are missing.
 - `CLOUDWATCH_OMNI_ADMIN_ROLE`
 - `API_CURSOR_SUB`
 - `DB_FROM_SNAPSHOT_ARN`
+- `OPS_AGENT_MONITORING_ACCOUNT_ID`
 
 `AWS_REGION` is optional and ignored for stack region placement. Regions are
 centrally defined in `lib/workload-region.ts`.
@@ -195,15 +244,18 @@ The secret value is a JSON object:
   "CLOUDWATCH_OMNI_ADMIN_ROLE": "AWSReservedSSO_AdministratorAccess_example",
   "API_CURSOR_SUB": "user:000000000",
   "DB_FROM_SNAPSHOT_ARN": "arn:aws:rds:us-east-2:123456789012:cluster-snapshot:tanstackaws-account-key",
+  "OPS_AGENT_MONITORING_ACCOUNT_ID": "111111111111",
   "GROK_BOT_ALARM_WEBHOOK_URL": "https://example.com/grok-bot-alarms",
   "GROK_BOT_ALARM_WEBHOOK_TOKEN": "replace-me"
 }
 ```
 
 Varlock reads `AWS_ACCOUNT_ID`, `CLOUDWATCH_OMNI_ADMIN_ROLE`, `API_CURSOR_SUB`,
-and `DB_FROM_SNAPSHOT_ARN`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
-`GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves those two keys when the
-workload-region account setup stack deploys. `DB_FROM_SNAPSHOT_ARN` is the
+`DB_FROM_SNAPSHOT_ARN`, and `OPS_AGENT_MONITORING_ACCOUNT_ID`. It does not
+read `GROK_BOT_ALARM_WEBHOOK_URL` or
+`GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves the webhook keys, and
+the Ops Agent account id, when the workload-region account setup stack
+deploys. `DB_FROM_SNAPSHOT_ARN` is the
 Aurora cluster snapshot the workload-region cluster is created from. Set
 `CLOUDWATCH_OMNI_ADMIN_ROLE` to an
 IAM role ARN, or to an `AWSReservedSSO_` role name, to grant that role Space
@@ -213,7 +265,7 @@ creates the space.
 CDK does not write secret values. `resolveAccountSetupEnv` throws when a
 required value is missing. Set them in the `envs` secret. A repository `.env`
 value is used only when that variable is not already set. The subject, snapshot
-ARN, and webhook values in the example are placeholders.
+ARN, Ops Agent account id, and webhook values in the example are placeholders.
 
 ## Usage
 
@@ -223,9 +275,11 @@ From the repository root:
 vp run cdk:account -- synth
 ```
 
-Synth fails when `API_CURSOR_SUB` or `DB_FROM_SNAPSHOT_ARN` is missing from the
-environment Varlock loads. The webhook URL and token are not part of that
-check.
+Synth fails when `API_CURSOR_SUB`, `DB_FROM_SNAPSHOT_ARN`,
+or `OPS_AGENT_MONITORING_ACCOUNT_ID` is missing
+from the environment Varlock loads. The webhook URL and token are not part of
+that check. The Ops Agent account id is checked for shape and is not copied
+into the template.
 
 Deploy the account setup stacks locally:
 
