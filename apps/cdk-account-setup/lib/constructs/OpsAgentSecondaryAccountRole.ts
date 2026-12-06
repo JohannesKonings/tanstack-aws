@@ -8,10 +8,9 @@ import {
 } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import {
-  DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV,
-  DEVOPS_AGENT_SPACE_ID_ENV,
-  DEVOPS_AGENT_SPACE_REGION,
-  devopsAgentSecondaryAccountConfig,
+  OPS_AGENT_MONITORING_ACCOUNT_ID_ENV,
+  OPS_AGENT_SPACE_REGION,
+  opsAgentMonitoringAccountId,
 } from '../app-config.ts';
 import { ENVS_SECRET_NAME } from './EnvsSecret.ts';
 
@@ -22,51 +21,46 @@ const CREATE_SERVICE_LINKED_ROLE_POLICY = 'AllowCreateServiceLinkedRoles';
 const RESOURCE_EXPLORER_SERVICE_LINKED_ROLE =
   'role/aws-service-role/resource-explorer-2.amazonaws.com/AWSServiceRoleForResourceExplorer';
 
-export type DevOpsAgentSecondaryAccountRoleProps = {
-  /** Ops account id from `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`. Checked at synth. Not written into the template. */
+export type OpsAgentSecondaryAccountRoleProps = {
+  /** Ops account id from `OPS_AGENT_MONITORING_ACCOUNT_ID`. Checked at synth. Not written into the template. */
   readonly monitoringAccountId: string;
-  /** Agent space UUID from `DEVOPS_AGENT_SPACE_ID`. Checked at synth. Not written into the template. */
-  readonly agentSpaceId: string;
 };
 
 /**
- * Role the ops-account DevOps Agent space assumes in this source account.
+ * Role the ops account's Ops Agent spaces assume in this source account.
  *
- * Trust conditions are Secrets Manager dynamic references to the `envs` secret
- * in this stack's region. Synth still requires both values, via these props,
- * so a missing or non-UUID space id fails before deploy. The resolved ids are
- * not CloudFormation template literals. `aws:SourceArn` joins those references
- * into `arn:aws:aidevops:<DEVOPS_AGENT_SPACE_REGION>:<account>:agentspace/<id>`.
+ * `aws:SourceAccount` is the monitoring account id. `aws:SourceArn` is
+ * `arn:aws:aidevops:<OPS_AGENT_SPACE_REGION>:<account>:agentspace/*`, so any
+ * agent space in that account can assume the role. The account id is a
+ * Secrets Manager dynamic reference, not a template literal.
  */
-export class DevOpsAgentSecondaryAccountRole extends Construct {
+export class OpsAgentSecondaryAccountRole extends Construct {
   public readonly role: Role;
 
-  constructor(scope: Construct, id: string, props: DevOpsAgentSecondaryAccountRoleProps) {
+  constructor(scope: Construct, id: string, props: OpsAgentSecondaryAccountRoleProps) {
     super(scope, id);
 
-    devopsAgentSecondaryAccountConfig(props.monitoringAccountId, props.agentSpaceId);
+    opsAgentMonitoringAccountId(props.monitoringAccountId);
 
-    const monitoringAccountReference = envsSecretValue(DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV);
-    const agentSpaceIdReference = envsSecretValue(DEVOPS_AGENT_SPACE_ID_ENV);
+    const monitoringAccountReference = envsSecretValue(OPS_AGENT_MONITORING_ACCOUNT_ID_ENV);
 
     this.role = new Role(this, 'Role', {
       roleName: ROLE_NAME,
-      description: 'Role the ops-account DevOps Agent space assumes in this source account.',
+      description: 'Role the ops account Ops Agent spaces assume in this source account.',
       assumedBy: new ServicePrincipal(SERVICE_PRINCIPAL, {
         conditions: {
           StringEquals: {
             'aws:SourceAccount': monitoringAccountReference,
           },
           ArnLike: {
-            // Literal pieces. CDK renders this join as one string, so each
+            // Literal pieces. CDK renders this join as one string, so the
             // `{{resolve:secretsmanager:` reference stays contiguous inside the ARN.
             // The StackSet docs split "{{" from "resolve:secretsmanager:" to stop
             // CloudFormation resolving that pattern.
             'aws:SourceArn': Fn.join('', [
-              `arn:aws:aidevops:${DEVOPS_AGENT_SPACE_REGION}:`,
+              `arn:aws:aidevops:${OPS_AGENT_SPACE_REGION}:`,
               monitoringAccountReference,
-              ':agentspace/',
-              agentSpaceIdReference,
+              ':agentspace/*',
             ]),
           },
         },
@@ -90,7 +84,7 @@ export class DevOpsAgentSecondaryAccountRole extends Construct {
     Validations.of(this.role).acknowledge({
       id: `AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/${ACCESS_POLICY}]`,
       reason:
-        'AWS DevOps Agent requires the AWS-managed AIDevOpsAgentAccessPolicy so investigation permissions stay current as AWS adds resource types.',
+        'AWS Ops Agent requires the AWS-managed AIDevOpsAgentAccessPolicy so investigation permissions stay current as AWS adds resource types.',
     });
   }
 }

@@ -5,8 +5,8 @@ import { Construct } from 'constructs';
 import { AccountLogRetentionPolicy } from './constructs/AccountLogRetentionPolicy.ts';
 import { AgentSpaces } from './constructs/AgentSpaces.ts';
 import { CloudWatchOmniSetup } from './constructs/CloudWatchOmniSetup.ts';
-import { DevOpsAgentSecondaryAccountRole } from './constructs/DevOpsAgentSecondaryAccountRole.ts';
 import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
+import { OpsAgentSecondaryAccountRole } from './constructs/OpsAgentSecondaryAccountRole.ts';
 import { SharedAuroraPostgresServerlessV2 } from './constructs/SharedAuroraPostgresServerlessV2.ts';
 
 export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
@@ -17,10 +17,8 @@ export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
   readonly encryptionKey: IKey;
   /** Cluster snapshot copied onto `encryptionKey`. The cluster is created from this snapshot. */
   readonly auroraSnapshotIdentifier: string;
-  /** Ops account that owns the DevOps Agent space. Checked at synth. The trust policy reads the same `envs` key at deploy. */
-  readonly devopsAgentMonitoringAccountId: string;
-  /** Agent space UUID. Checked at synth. The trust policy reads the same `envs` key at deploy. */
-  readonly devopsAgentSpaceId: string;
+  /** Ops account whose Ops Agent spaces assume the secondary account role. Checked at synth. The trust policy reads the same `envs` key at deploy. */
+  readonly opsAgentMonitoringAccountId: string;
 };
 
 export class WorkloadRegionAccountSetupStack extends cdk.Stack {
@@ -38,18 +36,17 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
     // of the `envs` secret. AccountSetupStack is in us-east-1, where that
     // secret cannot be resolved. The role is not part of the local agent space
     // and stays when `devopsAgent` is false.
-    const devopsAgentSecondaryAccountRole = new DevOpsAgentSecondaryAccountRole(
+    const opsAgentSecondaryAccountRole = new OpsAgentSecondaryAccountRole(
       this,
-      'DevOpsAgentSecondaryAccountRole',
+      'OpsAgentSecondaryAccountRole',
       {
-        monitoringAccountId: props.devopsAgentMonitoringAccountId,
-        agentSpaceId: props.devopsAgentSpaceId,
+        monitoringAccountId: props.opsAgentMonitoringAccountId,
       },
     );
 
-    new cdk.CfnOutput(this, 'DevOpsAgentSecondaryAccountRoleArn', {
-      value: devopsAgentSecondaryAccountRole.role.roleArn,
-      description: 'Role the ops-account DevOps Agent space assumes in this source account.',
+    new cdk.CfnOutput(this, 'OpsAgentSecondaryAccountRoleArn', {
+      value: opsAgentSecondaryAccountRole.role.roleArn,
+      description: 'Role the ops account Ops Agent spaces assume in this source account.',
     });
 
     const sharedAurora = new SharedAuroraPostgresServerlessV2(

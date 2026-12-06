@@ -48,8 +48,7 @@ const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
     cloudWatchOmniAdminRoleArn: accountSetupEnv.CLOUDWATCH_OMNI_ADMIN_ROLE_ARN,
     encryptionKey: accountFoundationStack.key,
     auroraSnapshotIdentifier: accountSetupEnv.DB_FROM_SNAPSHOT_ARN,
-    devopsAgentMonitoringAccountId: accountSetupEnv.DEVOPS_AGENT_MONITORING_ACCOUNT_ID,
-    devopsAgentSpaceId: accountSetupEnv.DEVOPS_AGENT_SPACE_ID,
+    opsAgentMonitoringAccountId: accountSetupEnv.OPS_AGENT_MONITORING_ACCOUNT_ID,
   },
 );
 // Aurora uses the foundation key. Alarm forwarding also reads the webhook URL

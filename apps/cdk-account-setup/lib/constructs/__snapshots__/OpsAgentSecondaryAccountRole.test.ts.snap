@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`DevOpsAgentSecondaryAccountRole > trusts one ops-account agent space and can create the Resource Explorer service-linked role 1`] = `
+exports[`OpsAgentSecondaryAccountRole > trusts every agent space in the ops account and can create the Resource Explorer service-linked role 1`] = `
 {
   "Parameters": {
     "BootstrapVersion": {
@@ -10,48 +10,7 @@ exports[`DevOpsAgentSecondaryAccountRole > trusts one ops-account agent space an
     },
   },
   "Resources": {
-    "DevOpsAgentSecondaryAccountRole0E7470BF": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Condition": {
-                "ArnLike": {
-                  "aws:SourceArn": "arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_SPACE_ID::}}",
-                },
-                "StringEquals": {
-                  "aws:SourceAccount": "{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}",
-                },
-              },
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "aidevops.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "Description": "Role the ops-account DevOps Agent space assumes in this source account.",
-        "ManagedPolicyArns": [
-          {
-            "Fn::Join": [
-              "",
-              [
-                "arn:",
-                {
-                  "Ref": "AWS::Partition",
-                },
-                ":iam::aws:policy/AIDevOpsAgentAccessPolicy",
-              ],
-            ],
-          },
-        ],
-        "RoleName": "DevOpsAgentRole-SecondaryAccount",
-      },
-      "Type": "AWS::IAM::Role",
-    },
-    "DevOpsAgentSecondaryAccountRoleAllowCreateServiceLinkedRolesF83F3D0F": {
+    "OpsAgentSecondaryAccountRoleAllowCreateServiceLinkedRoles4CDA7DC6": {
       "Properties": {
         "PolicyDocument": {
           "Statement": [
@@ -81,11 +40,52 @@ exports[`DevOpsAgentSecondaryAccountRole > trusts one ops-account agent space an
         "PolicyName": "AllowCreateServiceLinkedRoles",
         "Roles": [
           {
-            "Ref": "DevOpsAgentSecondaryAccountRole0E7470BF",
+            "Ref": "OpsAgentSecondaryAccountRoleECA0CB9F",
           },
         ],
       },
       "Type": "AWS::IAM::Policy",
+    },
+    "OpsAgentSecondaryAccountRoleECA0CB9F": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/*",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "{{resolve:secretsmanager:envs:SecretString:OPS_AGENT_MONITORING_ACCOUNT_ID::}}",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "aidevops.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Role the ops account Ops Agent spaces assume in this source account.",
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/AIDevOpsAgentAccessPolicy",
+              ],
+            ],
+          },
+        ],
+        "RoleName": "DevOpsAgentRole-SecondaryAccount",
+      },
+      "Type": "AWS::IAM::Role",
     },
   },
   "Rules": {

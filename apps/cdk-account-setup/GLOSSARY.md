@@ -1,11 +1,11 @@
 # Account Setup
 
-Account-wide bootstrap CDK package: OIDC, deploy role, shared Aurora, log retention, CloudWatch Omni, agent spaces, and the DevOps Agent secondary account role for all workload stacks in this repository.
+Account-wide bootstrap CDK package: OIDC, deploy role, shared Aurora, log retention, CloudWatch Omni, agent spaces, and the Ops Agent secondary account role for all workload stacks in this repository.
 
 ## Infrastructure
 
 **Account setup**:
-Account-wide bootstrap infrastructure deployed once per AWS account: GitHub Actions OIDC provider, deploy role, Cursor OIDC provider, Grok Bot ops role, shared Aurora PostgreSQL cluster, account-level log retention, CloudWatch Omni, agent spaces, and the DevOps Agent secondary account role.
+Account-wide bootstrap infrastructure deployed once per AWS account: GitHub Actions OIDC provider, deploy role, Cursor OIDC provider, Grok Bot ops role, shared Aurora PostgreSQL cluster, account-level log retention, CloudWatch Omni, agent spaces, and the Ops Agent secondary account role.
 _Avoid_: Bootstrap stack, foundation stack, platform stack
 
 **Account setup stack**:
@@ -16,9 +16,9 @@ _Avoid_: Global stack, OIDC stack
 The read-only IAM role the Cursor Grok Bot ops assistant assumes with a Cursor OIDC token.
 _Avoid_: Ops bot role, assistant role, Grok deploy role
 
-**DevOps Agent secondary account role**:
-The IAM role in this account that the ops account's DevOps Agent space assumes.
-_Avoid_: Source role, monitor role, secondary source
+**Ops Agent secondary account role**:
+The IAM role in this account that Ops Agent spaces in the ops account assume.
+_Avoid_: DevOps Agent secondary account role, source role, monitor role, secondary source
 
 **Grok Bot alarm forwarding**:
 The EventBridge rule in the workload region that posts CloudWatch ALARM events to the ops assistant webhook.
@@ -29,7 +29,7 @@ The workload-region stack (`AccountFoundationStack`) that owns the account KMS k
 _Avoid_: Secrets stack, key stack
 
 **Workload region account setup stack**:
-The workload-region account setup stack (`WorkloadRegionAccountSetupStack`) deployed in `us-east-2` for shared Aurora, SSM connection metadata, the account-level log retention policy in that region, CloudWatch Omni, agent spaces, the DevOps Agent secondary account role, and Grok Bot alarm forwarding. Aurora storage and credentials use the account foundation stack's key.
+The workload-region account setup stack (`WorkloadRegionAccountSetupStack`) deployed in `us-east-2` for shared Aurora, SSM connection metadata, the account-level log retention policy in that region, CloudWatch Omni, agent spaces, the Ops Agent secondary account role, and Grok Bot alarm forwarding. Aurora storage and credentials use the account foundation stack's key.
 _Avoid_: Regional stack, Aurora stack
 
 ## Observability
