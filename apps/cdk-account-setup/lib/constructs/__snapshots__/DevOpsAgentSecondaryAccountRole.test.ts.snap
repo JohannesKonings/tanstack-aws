@@ -18,7 +18,7 @@ exports[`DevOpsAgentSecondaryAccountRole > trusts one ops-account agent space an
               "Action": "sts:AssumeRole",
               "Condition": {
                 "ArnLike": {
-                  "aws:SourceArn": "{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_SPACE_ARN::}}",
+                  "aws:SourceArn": "arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_SPACE_ID::}}",
                 },
                 "StringEquals": {
                   "aws:SourceAccount": "{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}",

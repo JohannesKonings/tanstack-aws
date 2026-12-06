@@ -6,14 +6,19 @@ const IAM_ROLE_ARN_PATTERN = /^arn:aws[a-zA-Z-]*:iam::\d{12}:role\/[\w+=,.@/-]+$
 const SSO_ROLE_NAME_PATTERN = /^AWSReservedSSO_[\w+=,.@-]{1,64}$/;
 const DB_CLUSTER_SNAPSHOT_ARN_PATTERN =
   /^arn:aws[a-zA-Z-]*:rds:[a-z0-9-]+:\d{12}:cluster-snapshot:\S+$/;
-/** One agent space. `agentspace/*` and any other wildcard do not match. */
-const DEVOPS_AGENT_SPACE_ARN_PATTERN =
-  /^arn:aws:aidevops:[a-z0-9-]+:(\d{12}):agentspace\/[A-Za-z0-9-]+$/;
+/** Agent space id. A UUID, so `*`, `:`, and `/` do not match. */
+const DEVOPS_AGENT_SPACE_ID_PATTERN =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** JSON key in the us-east-2 `envs` secret. Varlock loads it, and the role trust references it. */
 export const DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV = 'DEVOPS_AGENT_MONITORING_ACCOUNT_ID' as const;
-/** JSON key in the us-east-2 `envs` secret. Varlock loads it, and the role trust references it. */
-export const DEVOPS_AGENT_SPACE_ARN_ENV = 'DEVOPS_AGENT_SPACE_ARN' as const;
+/** JSON key in the us-east-2 `envs` secret. The agent space UUID. Varlock loads it, and the role trust references it. */
+export const DEVOPS_AGENT_SPACE_ID_ENV = 'DEVOPS_AGENT_SPACE_ID' as const;
+/**
+ * Region of the ops-account DevOps Agent space.
+ * The composed source ARN uses this constant. It is not the stack's region.
+ */
+export const DEVOPS_AGENT_SPACE_REGION = 'us-east-2' as const;
 
 function optionalEnvString(value: unknown): unknown {
   return value === undefined || value === null || value === '' ? undefined : value;
@@ -26,7 +31,7 @@ function requiredEnv(
     | 'API_CURSOR_SUB'
     | 'DB_FROM_SNAPSHOT_ARN'
     | typeof DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV
-    | typeof DEVOPS_AGENT_SPACE_ARN_ENV,
+    | typeof DEVOPS_AGENT_SPACE_ID_ENV,
 ) {
   return z.preprocess(
     (value) => value ?? '',
@@ -73,7 +78,7 @@ export const accountSetupEnvSchema = z
         .describe('Aurora cluster snapshot ARN encrypted with the account key.'),
     ),
     DEVOPS_AGENT_MONITORING_ACCOUNT_ID: requiredEnv(DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV),
-    DEVOPS_AGENT_SPACE_ARN: requiredEnv(DEVOPS_AGENT_SPACE_ARN_ENV),
+    DEVOPS_AGENT_SPACE_ID: requiredEnv(DEVOPS_AGENT_SPACE_ID_ENV),
   })
   .transform((env, ctx) => {
     const adminRoleArn = cloudWatchOmniAdminRoleArn(
@@ -92,13 +97,13 @@ export const accountSetupEnvSchema = z
 
     const devopsAgent = parsedDevOpsAgentSecondaryAccount(
       env.DEVOPS_AGENT_MONITORING_ACCOUNT_ID,
-      env.DEVOPS_AGENT_SPACE_ARN,
+      env.DEVOPS_AGENT_SPACE_ID,
     );
     if (typeof devopsAgent === 'string') {
       ctx.addIssue({
         code: 'custom',
         message: devopsAgent,
-        path: ['DEVOPS_AGENT_SPACE_ARN'],
+        path: ['DEVOPS_AGENT_SPACE_ID'],
       });
       return z.NEVER;
     }
@@ -110,7 +115,7 @@ export const accountSetupEnvSchema = z
       API_CURSOR_SUB: env.API_CURSOR_SUB,
       DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
       DEVOPS_AGENT_MONITORING_ACCOUNT_ID: devopsAgent.monitoringAccountId,
-      DEVOPS_AGENT_SPACE_ARN: devopsAgent.agentSpaceArn,
+      DEVOPS_AGENT_SPACE_ID: devopsAgent.agentSpaceId,
     };
   });
 
@@ -169,19 +174,19 @@ export function exactCursorOidcSubject(subject: string): string {
 
 export type DevOpsAgentSecondaryAccountConfig = {
   readonly monitoringAccountId: string;
-  readonly agentSpaceArn: string;
+  readonly agentSpaceId: string;
 };
 
 /**
- * Ops account id and the one agent space ARN allowed to assume
+ * Ops account id and the agent space UUID allowed to assume
  * `DevOpsAgentRole-SecondaryAccount`. Throws when either value is missing a
  * required shape. The message does not echo the values.
  */
 export function devopsAgentSecondaryAccountConfig(
   monitoringAccountId: string,
-  agentSpaceArn: string,
+  agentSpaceId: string,
 ): DevOpsAgentSecondaryAccountConfig {
-  const parsed = parsedDevOpsAgentSecondaryAccount(monitoringAccountId, agentSpaceArn);
+  const parsed = parsedDevOpsAgentSecondaryAccount(monitoringAccountId, agentSpaceId);
   if (typeof parsed === 'string') {
     throw new Error(parsed);
   }
@@ -190,25 +195,20 @@ export function devopsAgentSecondaryAccountConfig(
 
 function parsedDevOpsAgentSecondaryAccount(
   monitoringAccountId: string,
-  agentSpaceArn: string,
+  agentSpaceId: string,
 ): DevOpsAgentSecondaryAccountConfig | string {
   const accountId = monitoringAccountId.trim();
-  const agentSpace = agentSpaceArn.trim();
+  const spaceId = agentSpaceId.trim();
 
   if (!AWS_ACCOUNT_ID_PATTERN.test(accountId)) {
     return 'DEVOPS_AGENT_MONITORING_ACCOUNT_ID must be a 12-digit AWS account ID.';
   }
 
-  const match = DEVOPS_AGENT_SPACE_ARN_PATTERN.exec(agentSpace);
-  if (!match) {
-    return 'DEVOPS_AGENT_SPACE_ARN must be one agent space ARN (arn:aws:aidevops:<region>:<account-id>:agentspace/<id>), not a wildcard.';
+  if (!DEVOPS_AGENT_SPACE_ID_PATTERN.test(spaceId)) {
+    return "DEVOPS_AGENT_SPACE_ID must be a UUID, with no '*', ':', or '/'.";
   }
 
-  if (match[1] !== accountId) {
-    return 'DEVOPS_AGENT_SPACE_ARN must be an agent space in DEVOPS_AGENT_MONITORING_ACCOUNT_ID.';
-  }
-
-  return { monitoringAccountId: accountId, agentSpaceArn: agentSpace };
+  return { monitoringAccountId: accountId, agentSpaceId: spaceId };
 }
 
 function oidcSubjectError(subject: string): string | undefined {
@@ -239,7 +239,7 @@ export function resolveAccountSetupEnv(
     API_CURSOR_SUB: env.API_CURSOR_SUB,
     DB_FROM_SNAPSHOT_ARN: env.DB_FROM_SNAPSHOT_ARN,
     DEVOPS_AGENT_MONITORING_ACCOUNT_ID: env.DEVOPS_AGENT_MONITORING_ACCOUNT_ID,
-    DEVOPS_AGENT_SPACE_ARN: env.DEVOPS_AGENT_SPACE_ARN,
+    DEVOPS_AGENT_SPACE_ID: env.DEVOPS_AGENT_SPACE_ID,
   };
 
   const parsedEnv = accountSetupEnvSchema.safeParse(envWithFallbacks);

@@ -19,8 +19,8 @@ export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
   readonly auroraSnapshotIdentifier: string;
   /** Ops account that owns the DevOps Agent space. Checked at synth. The trust policy reads the same `envs` key at deploy. */
   readonly devopsAgentMonitoringAccountId: string;
-  /** Exact agent space ARN. Checked at synth. The trust policy reads the same `envs` key at deploy. */
-  readonly devopsAgentSpaceArn: string;
+  /** Agent space UUID. Checked at synth. The trust policy reads the same `envs` key at deploy. */
+  readonly devopsAgentSpaceId: string;
 };
 
 export class WorkloadRegionAccountSetupStack extends cdk.Stack {
@@ -43,7 +43,7 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
       'DevOpsAgentSecondaryAccountRole',
       {
         monitoringAccountId: props.devopsAgentMonitoringAccountId,
-        agentSpaceArn: props.devopsAgentSpaceArn,
+        agentSpaceId: props.devopsAgentSpaceId,
       },
     );
 

@@ -1,4 +1,4 @@
-import { Aws, Validations } from 'aws-cdk-lib';
+import { Aws, Fn, Validations } from 'aws-cdk-lib';
 import {
   ManagedPolicy,
   Policy,
@@ -9,7 +9,8 @@ import {
 import { Construct } from 'constructs';
 import {
   DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV,
-  DEVOPS_AGENT_SPACE_ARN_ENV,
+  DEVOPS_AGENT_SPACE_ID_ENV,
+  DEVOPS_AGENT_SPACE_REGION,
   devopsAgentSecondaryAccountConfig,
 } from '../app-config.ts';
 import { ENVS_SECRET_NAME } from './EnvsSecret.ts';
@@ -24,8 +25,8 @@ const RESOURCE_EXPLORER_SERVICE_LINKED_ROLE =
 export type DevOpsAgentSecondaryAccountRoleProps = {
   /** Ops account id from `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`. Checked at synth. Not written into the template. */
   readonly monitoringAccountId: string;
-  /** Exact agent space ARN from `DEVOPS_AGENT_SPACE_ARN`. Checked at synth. Not written into the template. */
-  readonly agentSpaceArn: string;
+  /** Agent space UUID from `DEVOPS_AGENT_SPACE_ID`. Checked at synth. Not written into the template. */
+  readonly agentSpaceId: string;
 };
 
 /**
@@ -33,8 +34,9 @@ export type DevOpsAgentSecondaryAccountRoleProps = {
  *
  * Trust conditions are Secrets Manager dynamic references to the `envs` secret
  * in this stack's region. Synth still requires both values, via these props,
- * so a missing or wildcard value fails before deploy. The resolved ids are
- * not CloudFormation template literals.
+ * so a missing or non-UUID space id fails before deploy. The resolved ids are
+ * not CloudFormation template literals. `aws:SourceArn` joins those references
+ * into `arn:aws:aidevops:<DEVOPS_AGENT_SPACE_REGION>:<account>:agentspace/<id>`.
  */
 export class DevOpsAgentSecondaryAccountRole extends Construct {
   public readonly role: Role;
@@ -42,7 +44,10 @@ export class DevOpsAgentSecondaryAccountRole extends Construct {
   constructor(scope: Construct, id: string, props: DevOpsAgentSecondaryAccountRoleProps) {
     super(scope, id);
 
-    devopsAgentSecondaryAccountConfig(props.monitoringAccountId, props.agentSpaceArn);
+    devopsAgentSecondaryAccountConfig(props.monitoringAccountId, props.agentSpaceId);
+
+    const monitoringAccountReference = envsSecretValue(DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV);
+    const agentSpaceIdReference = envsSecretValue(DEVOPS_AGENT_SPACE_ID_ENV);
 
     this.role = new Role(this, 'Role', {
       roleName: ROLE_NAME,
@@ -50,10 +55,19 @@ export class DevOpsAgentSecondaryAccountRole extends Construct {
       assumedBy: new ServicePrincipal(SERVICE_PRINCIPAL, {
         conditions: {
           StringEquals: {
-            'aws:SourceAccount': envsSecretValue(DEVOPS_AGENT_MONITORING_ACCOUNT_ID_ENV),
+            'aws:SourceAccount': monitoringAccountReference,
           },
           ArnLike: {
-            'aws:SourceArn': envsSecretValue(DEVOPS_AGENT_SPACE_ARN_ENV),
+            // Literal pieces. CDK renders this join as one string, so each
+            // `{{resolve:secretsmanager:` reference stays contiguous inside the ARN.
+            // The StackSet docs split "{{" from "resolve:secretsmanager:" to stop
+            // CloudFormation resolving that pattern.
+            'aws:SourceArn': Fn.join('', [
+              `arn:aws:aidevops:${DEVOPS_AGENT_SPACE_REGION}:`,
+              monitoringAccountReference,
+              ':agentspace/',
+              agentSpaceIdReference,
+            ]),
           },
         },
       }),
@@ -82,7 +96,5 @@ export class DevOpsAgentSecondaryAccountRole extends Construct {
 }
 
 function envsSecretValue(jsonKey: string): string {
-  // A plain string so CloudFormation resolves the dynamic reference in place.
-  // Fn::Join does not resolve secretsmanager references nested inside it.
   return `{{resolve:secretsmanager:${ENVS_SECRET_NAME}:SecretString:${jsonKey}::}}`;
 }

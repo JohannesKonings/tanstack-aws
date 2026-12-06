@@ -136,28 +136,36 @@ Trust:
 
 - Principal `aidevops.amazonaws.com`, action `sts:AssumeRole`
 - `aws:SourceAccount` equals the ops account id
-- `aws:SourceArn` equals that one agent space ARN (`ArnLike`, not
-  `agentspace/*`)
+- `aws:SourceArn` equals
+  `arn:aws:aidevops:us-east-2:<ops-account-id>:agentspace/<space-id>`
+  (`ArnLike`, one space, never `agentspace/*`)
+
+The region in that ARN is `DEVOPS_AGENT_SPACE_REGION` (`us-east-2`). It is the
+ops-account agent space region. It is not this stack's region.
 
 Permissions are AWS managed `AIDevOpsAgentAccessPolicy`, plus inline policy
 `AllowCreateServiceLinkedRoles` (`iam:CreateServiceLinkedRole` on this
 account's Resource Explorer service-linked role).
 
-The ops account id and the agent space ARN are not in this repository. Both
+The ops account id and the agent space id are not in this repository. Both
 are keys in the `envs` secret in `us-east-2`. Varlock loads them at synth.
-CloudFormation resolves the same keys when this stack deploys, as dynamic
-references on the trust policy. The synthesized template does not contain
-the values.
+CloudFormation resolves the same keys when this stack deploys. `aws:SourceAccount`
+is one dynamic reference. `aws:SourceArn` is the ARN string with those two
+dynamic references embedded:
 
-| Key                                  | Format                                                                                         |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `DEVOPS_AGENT_MONITORING_ACCOUNT_ID` | 12-digit ops account id.                                                                       |
-| `DEVOPS_AGENT_SPACE_ARN`             | `arn:aws:aidevops:<region>:<ops-account-id>:agentspace/<space-id>`. The account id must match. |
+`arn:aws:aidevops:us-east-2:{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_MONITORING_ACCOUNT_ID::}}:agentspace/{{resolve:secretsmanager:envs:SecretString:DEVOPS_AGENT_SPACE_ID::}}`
+
+The synthesized template does not contain the id values.
+
+| Key                                  | Format                                      |
+| ------------------------------------ | ------------------------------------------- |
+| `DEVOPS_AGENT_MONITORING_ACCOUNT_ID` | 12-digit ops account id.                    |
+| `DEVOPS_AGENT_SPACE_ID`              | Agent space UUID (`8-4-4-4-12` hex digits). |
 
 Synth fails when either key is missing, when the account id is not 12 digits,
-when the ARN is not one exact agent space (a wildcard fails), or when the
-account id inside the ARN is not the ops account id. Create both keys before
-the next account setup deploy. Output is `DevOpsAgentSecondaryAccountRoleArn`.
+or when the space id is not a UUID (`*`, `:`, and `/` fail). Create both keys
+before the next account setup deploy. Output is
+`DevOpsAgentSecondaryAccountRoleArn`.
 
 ### Shared Aurora SSM Parameters
 
@@ -224,7 +232,7 @@ AWS credentials are a prerequisite; the command fails when they are missing.
 - `API_CURSOR_SUB`
 - `DB_FROM_SNAPSHOT_ARN`
 - `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`
-- `DEVOPS_AGENT_SPACE_ARN`
+- `DEVOPS_AGENT_SPACE_ID`
 
 `AWS_REGION` is optional and ignored for stack region placement. Regions are
 centrally defined in `lib/workload-region.ts`.
@@ -238,7 +246,7 @@ The secret value is a JSON object:
   "API_CURSOR_SUB": "user:000000000",
   "DB_FROM_SNAPSHOT_ARN": "arn:aws:rds:us-east-2:123456789012:cluster-snapshot:tanstackaws-account-key",
   "DEVOPS_AGENT_MONITORING_ACCOUNT_ID": "111111111111",
-  "DEVOPS_AGENT_SPACE_ARN": "arn:aws:aidevops:us-east-1:111111111111:agentspace/example-space",
+  "DEVOPS_AGENT_SPACE_ID": "11111111-1111-4111-8111-111111111111",
   "GROK_BOT_ALARM_WEBHOOK_URL": "https://example.com/grok-bot-alarms",
   "GROK_BOT_ALARM_WEBHOOK_TOKEN": "replace-me"
 }
@@ -246,7 +254,7 @@ The secret value is a JSON object:
 
 Varlock reads `AWS_ACCOUNT_ID`, `CLOUDWATCH_OMNI_ADMIN_ROLE`, `API_CURSOR_SUB`,
 `DB_FROM_SNAPSHOT_ARN`, `DEVOPS_AGENT_MONITORING_ACCOUNT_ID`, and
-`DEVOPS_AGENT_SPACE_ARN`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
+`DEVOPS_AGENT_SPACE_ID`. It does not read `GROK_BOT_ALARM_WEBHOOK_URL` or
 `GROK_BOT_ALARM_WEBHOOK_TOKEN`. CloudFormation resolves the webhook keys, and
 the same two DevOps Agent keys, when the workload-region account setup stack
 deploys. `DB_FROM_SNAPSHOT_ARN` is the
@@ -270,7 +278,7 @@ vp run cdk:account -- synth
 ```
 
 Synth fails when `API_CURSOR_SUB`, `DB_FROM_SNAPSHOT_ARN`,
-`DEVOPS_AGENT_MONITORING_ACCOUNT_ID`, or `DEVOPS_AGENT_SPACE_ARN` is missing
+`DEVOPS_AGENT_MONITORING_ACCOUNT_ID`, or `DEVOPS_AGENT_SPACE_ID` is missing
 from the environment Varlock loads. The webhook URL and token are not part of
 that check. The DevOps Agent values are checked for shape and are not copied
 into the template.
