@@ -45,3 +45,7 @@ _Avoid_: Omni activation, Omni toggle
 **Agent spaces**:
 The Security Agent space and the DevOps Agent space in the workload region. Each space can be present or absent on its own.
 _Avoid_: Security and devops agent, the agent
+
+**Security Agent target domain**:
+A hostname registered on the Security Agent space so penetration tests can include it. Ownership is checked with a DNS TXT record. The production names are `tanstack-aws-examples.com` and `admin.tanstack-aws-examples.com`.
+_Avoid_: test domain, pentest host, verified domain

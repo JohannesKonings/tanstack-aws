@@ -482,6 +482,7 @@ describe('AccountSetupStack', () => {
 
     const template = Template.fromStack(stack);
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 0);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 0);
     template.resourceCountIs('AWS::DevOpsAgent::AgentSpace', 0);
     template.resourceCountIs('AWS::DevOpsAgent::Association', 0);
     expect(JSON.stringify(template.toJSON())).not.toContain('DevOpsAgentRole-SecondaryAccount');
@@ -683,6 +684,30 @@ describe('WorkloadRegionAccountSetupStack', () => {
   it('creates a Security Agent application and a space named tanstack-aws-security', () => {
     const template = Template.fromStack(workloadRegionStack());
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 1);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 2);
+    const targetDomainIdByName = new Map(
+      Object.entries(template.findResources('AWS::SecurityAgent::TargetDomain')).flatMap(
+        ([logicalId, resource]) => {
+          if (!isRecord(resource) || !isRecord(resource.Properties)) {
+            return [];
+          }
+          const domainName = resource.Properties.TargetDomainName;
+          return typeof domainName === 'string' ? [[domainName, logicalId] as const] : [];
+        },
+      ),
+    );
+    expect(new Set(targetDomainIdByName.keys())).toEqual(
+      new Set(['tanstack-aws-examples.com', 'admin.tanstack-aws-examples.com']),
+    );
+    for (const domainName of [
+      'tanstack-aws-examples.com',
+      'admin.tanstack-aws-examples.com',
+    ] as const) {
+      template.hasResourceProperties('AWS::SecurityAgent::TargetDomain', {
+        TargetDomainName: domainName,
+        VerificationMethod: 'DNS_TXT',
+      });
+    }
     template.hasResource('AWS::SecurityAgent::AgentSpace', {
       Properties: {
         Name: 'tanstack-aws-security',
@@ -690,7 +715,17 @@ describe('WorkloadRegionAccountSetupStack', () => {
         CodeReviewSettings: Match.absent(),
         IntegratedResources: Match.absent(),
         KmsKeyId: Match.absent(),
-        TargetDomainIds: Match.absent(),
+        TargetDomainIds: [
+          {
+            'Fn::GetAtt': [targetDomainIdByName.get('tanstack-aws-examples.com'), 'TargetDomainId'],
+          },
+          {
+            'Fn::GetAtt': [
+              targetDomainIdByName.get('admin.tanstack-aws-examples.com'),
+              'TargetDomainId',
+            ],
+          },
+        ],
       },
     });
 
@@ -819,6 +854,7 @@ describe('WorkloadRegionAccountSetupStack', () => {
     const template = Template.fromStack(workloadRegionStack({ securityAgent: false }));
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 0);
     template.resourceCountIs('AWS::SecurityAgent::Application', 0);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 0);
     template.resourceCountIs('AWS::DevOpsAgent::AgentSpace', 1);
     template.resourceCountIs('AWS::DevOpsAgent::Association', 1);
     expect(iamRolesByLogicalId(template).size).toBe(
@@ -826,6 +862,7 @@ describe('WorkloadRegionAccountSetupStack', () => {
     );
     expect(JSON.stringify(template.toJSON())).not.toContain('securityagent.amazonaws.com');
     expect(JSON.stringify(template.toJSON())).not.toContain('AWSSecurityAgentWebAppPolicy');
+    expect(JSON.stringify(template.toJSON())).not.toContain('tanstack-aws-examples.com');
     expectSharedWorkloadResources(template);
   });
 
@@ -837,6 +874,7 @@ describe('WorkloadRegionAccountSetupStack', () => {
     template.resourceCountIs('AWS::DevOpsAgent::Association', 0);
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 1);
     template.resourceCountIs('AWS::SecurityAgent::Application', 1);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 2);
     template.hasResourceProperties('AWS::SecurityAgent::AgentSpace', {
       Name: 'tanstack-aws-security',
     });

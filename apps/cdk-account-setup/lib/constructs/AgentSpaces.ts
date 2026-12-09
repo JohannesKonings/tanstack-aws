@@ -13,6 +13,16 @@ import { Construct } from 'constructs';
 const SECURITY_AGENT_SPACE_NAME = 'tanstack-aws-security';
 const SECURITY_AGENT_SERVICE_PRINCIPAL = 'securityagent.amazonaws.com';
 const SECURITY_AGENT_WEB_APP_POLICY = 'service-role/AWSSecurityAgentWebAppPolicy';
+/** DNS TXT ownership check. The token is created with the target domain. */
+const SECURITY_AGENT_DNS_TXT_VERIFICATION = 'DNS_TXT';
+/**
+ * Production hostnames registered on the Security Agent space.
+ * The workload app looks up this zone; this stack does not own it.
+ */
+const SECURITY_AGENT_TARGET_DOMAINS = [
+  'tanstack-aws-examples.com',
+  'admin.tanstack-aws-examples.com',
+] as const;
 const IDENTITY_CENTER_CONTEXT_PROVIDER = 'arn:aws:iam::aws:contextProvider/IdentityCenter';
 const DEVOPS_AGENT_SPACE_NAME = 'tanstack-aws-devops';
 const DEVOPS_AGENT_SERVICE_PRINCIPAL = 'aidevops.amazonaws.com';
@@ -202,8 +212,21 @@ function addSecurityAgent(scope: Construct): void {
     },
   );
 
+  const targetDomains = SECURITY_AGENT_TARGET_DOMAINS.map((domainName) => {
+    const targetDomain = new securityagent.CfnTargetDomain(
+      scope,
+      targetDomainConstructId(domainName),
+      {
+        targetDomainName: domainName,
+        verificationMethod: SECURITY_AGENT_DNS_TXT_VERIFICATION,
+      },
+    );
+    acknowledgeStaleRegionSchema(targetDomain);
+    return targetDomain;
+  });
   const securityAgentSpace = new securityagent.CfnAgentSpace(scope, 'SecurityAgentSpace', {
     name: SECURITY_AGENT_SPACE_NAME,
+    targetDomainIds: targetDomains.map((targetDomain) => targetDomain.attrTargetDomainId),
   });
   const application = new securityagent.CfnApplication(scope, 'Application', {
     roleArn: applicationRole.roleArn,
@@ -238,6 +261,16 @@ function replaceAssumeRoleTrust(
     throw new Error('Operator role is not an IAM role.');
   }
   resource.assumeRolePolicyDocument = assumeRolePolicyDocument;
+}
+
+function targetDomainConstructId(domainName: string): string {
+  const suffix = domainName
+    .split(/[^A-Za-z0-9]+/)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+
+  return `TargetDomain${suffix}`;
 }
 
 function acknowledgeStaleRegionSchema(resource: Construct): void {
