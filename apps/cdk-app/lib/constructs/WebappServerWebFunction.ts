@@ -29,6 +29,7 @@ const CODE_BUCKET_ABORT_INCOMPLETE_MULTIPART_DAYS = 7;
 type WebappServerWebFunctionProps = {
   appStage: string;
   environment: WebappServerEnvironment;
+  additionalEnvironment?: Record<string, string>;
   serverAssetPath?: string;
   serverGrants?: WebappServerGrants;
   /**
@@ -44,6 +45,7 @@ export class WebappServerWebFunction extends Construct {
     super(scope, id);
 
     const {
+      additionalEnvironment,
       appStage,
       environment,
       serverAssetPath = '.output/server',
@@ -116,7 +118,7 @@ export class WebappServerWebFunction extends Construct {
       // aws-cdk-lib 2.278.0 WebFunction has no tracing; telemetry config is logs only.
       // Admin only. The public webapp event function still uses TIMEOUT_IN_SECONDS.
       timeout: Duration.seconds(ADMIN_REQUEST_TIMEOUT_SECONDS),
-      environment,
+      environment: { ...environment, ...additionalEnvironment },
       defaultEndpointAuth: WebFunctionAuthType.IAM_AUTH,
       defaultEndpoint: {
         maxEnvironments: webFunctionMaxEnvironmentsForStage(appStage),

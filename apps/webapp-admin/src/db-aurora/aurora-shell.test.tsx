@@ -2,7 +2,7 @@ import { auroraQueryEnabled } from '@tanstack-aws/aurora/aurora-wake';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vite-plus/test';
-import { Route } from '../routes/db-aurora.tsx';
+import { Route } from '../routes/_auth/db-aurora.tsx';
 
 const Shell = () => {
   const query = useQuery({

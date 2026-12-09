@@ -1,6 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { PRODUCTION_STAGE } from '../../../lib/stage-name.ts';
+import { AdminAuth } from './constructs/AdminAuth.ts';
 import { SharedWorkloadData } from './constructs/SharedWorkloadData.ts';
 import { WorkloadFrontend } from './constructs/WorkloadFrontend.ts';
 import type { CloudFrontViewerCertificateSet } from './global-services-stack.ts';
@@ -52,10 +53,13 @@ export class TanstackAwsStack extends cdk.Stack {
       webappFunctionType: 'event-function',
     });
 
+    const adminAuth = new AdminAuth(this, 'AdminAuth', { appStage: props.appStage });
     const admin = new WorkloadFrontend(this, 'WebappAdmin', {
+      additionalEnvironment: adminAuth.environment,
       appLabel: 'Webapp admin',
       appStage: props.appStage,
       environment,
+      forwardViewerHost: true,
       sharedData,
       serverAssetPath: 'apps/webapp-admin/.output/server',
       publicAssetPath: 'apps/webapp-admin/.output/public',

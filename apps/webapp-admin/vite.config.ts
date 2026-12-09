@@ -16,6 +16,9 @@ const repoRoot = path.resolve(packageRoot, '../..');
 
 export default defineConfig({
   root: packageRoot,
+  ssr: {
+    noExternal: ['@tanstack-aws/auth'],
+  },
   publicDir: path.join(repoRoot, 'public'),
   plugins: [
     devtools({

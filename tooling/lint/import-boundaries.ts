@@ -150,6 +150,31 @@ export const webappAdminImportBoundaries = {
   },
 } satisfies OxlintOverride;
 
+export const authPackageImportBoundaries = {
+  files: ['packages/auth/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: [
+              '**/apps/**',
+              '**/packages/aurora/**',
+              '**/packages/cdk-vite-plugin/**',
+              'drizzle-orm/postgres-js',
+              'postgres',
+              'pg',
+            ],
+            message:
+              'The auth package must stay free of this repo’s apps, CDK, Aurora client, and Postgres drivers',
+          },
+        ],
+      },
+    ],
+  },
+} satisfies OxlintOverride;
+
 export const applicationImportBoundaries = {
   files: ['lib/**', 'src/**', 'scripts/**'],
   rules: {

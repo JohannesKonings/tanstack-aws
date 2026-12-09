@@ -7,6 +7,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
+import { authMiddleware } from '#apps/webapp-admin/auth/bindings.ts';
 import {
   countStageDatabaseTables,
   type StageTableCounts,
@@ -14,22 +15,24 @@ import {
 
 const stageDatabaseCountsKey = ['db-aurora', 'counts'] as const;
 
-const getStageDatabaseCounts = createServerFn({ method: 'GET' }).handler(async () => {
-  const { result, resumed } = await withAuroraResumeScope(async () => {
-    try {
-      const counts = await countStageDatabaseTables(createStageDatabaseClient(), process.env);
-      return { counts, status: 'ready' as const };
-    } catch (error) {
-      if (error instanceof AuroraConfigurationError) {
-        return { status: 'configuration-error' as const };
+const getStageDatabaseCounts = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    const { result, resumed } = await withAuroraResumeScope(async () => {
+      try {
+        const counts = await countStageDatabaseTables(createStageDatabaseClient(), process.env);
+        return { counts, status: 'ready' as const };
+      } catch (error) {
+        if (error instanceof AuroraConfigurationError) {
+          return { status: 'configuration-error' as const };
+        }
+        throw error;
       }
-      throw error;
-    }
+    });
+    return { ...result, resumed };
   });
-  return { ...result, resumed };
-});
 
-export const Route = createFileRoute('/db-aurora')({
+export const Route = createFileRoute('/_auth/db-aurora')({
   component: DbAuroraPage,
 });
 

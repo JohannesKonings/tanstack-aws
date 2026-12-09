@@ -6,7 +6,10 @@ import {
   AllowedMethods,
   CachePolicy,
   CfnDistribution,
+  Function as CloudFrontFunction,
   Distribution,
+  FunctionCode,
+  FunctionEventType,
   FunctionUrlOriginAccessControl,
   HttpVersion,
   type IOrigin,
@@ -37,6 +40,18 @@ import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 // five additional cache behaviors (excluding the default SSR behavior).
 const CLOUDFRONT_FREE_PLAN_MAX_CACHE_BEHAVIORS = 5;
 
+/** CloudFront Functions viewer-request. Overwrites any client-supplied forwarded host. */
+const viewerHostFunctionCode = `function handler(event) {
+  var request = event.request;
+  var hostHeader = request.headers.host;
+  if (hostHeader && hostHeader.value) {
+    request.headers['x-forwarded-host'] = { value: hostHeader.value };
+  }
+  request.headers['x-forwarded-proto'] = { value: 'https' };
+  return request;
+}
+`;
+
 export type WebappDistributionServer =
   | { kind: 'api'; api: RestApi }
   | { kind: 'web'; fn: WebFunction };
@@ -56,6 +71,11 @@ type DistributionProps = {
    * The public webapp keeps it; additional frontends pass `false` permanently.
    */
   attachProtectedWebAcl?: boolean;
+  /**
+   * Copy the viewer Host onto `x-forwarded-host` before the origin request.
+   * Admin auth uses it as the public base URL when the stage has no fixed hostname.
+   */
+  forwardViewerHost?: boolean;
 };
 export class WebappDistribution extends Construct {
   public readonly distribution: Distribution;
@@ -72,6 +92,7 @@ export class WebappDistribution extends Construct {
       customHostname,
       certificate,
       attachProtectedWebAcl = true,
+      forwardViewerHost = false,
     } = props;
 
     const baseDomain = 'tanstack-aws-examples.com';
@@ -146,6 +167,13 @@ export class WebappDistribution extends Construct {
     const origin =
       server.kind === 'api' ? new RestApiOrigin(server.api) : this.webFunctionOrigin(server.fn);
 
+    const viewerHost = forwardViewerHost
+      ? new CloudFrontFunction(this, 'ViewerHost', {
+          code: FunctionCode.fromInline(viewerHostFunctionCode),
+          comment: 'Stamps the viewer host so admin auth can build OAuth callback URLs.',
+        })
+      : undefined;
+
     const defaultBehavior = {
       allowedMethods: AllowedMethods.ALLOW_ALL,
       cachePolicy: CachePolicy.CACHING_DISABLED,
@@ -156,6 +184,13 @@ export class WebappDistribution extends Construct {
       originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
       responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
       viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      ...(viewerHost
+        ? {
+            functionAssociations: [
+              { eventType: FunctionEventType.VIEWER_REQUEST, function: viewerHost },
+            ],
+          }
+        : {}),
     };
 
     const staticAssetBehavior = {

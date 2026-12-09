@@ -6,9 +6,12 @@ import {
   Link,
   Outlet,
   Scripts,
+  useRouter,
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import type { ReactNode } from 'react';
+import { useAuth } from '#apps/webapp-admin/auth/bindings.ts';
+import { authClient } from '#apps/webapp-admin/auth/client.ts';
 import { pingAurora } from '#apps/webapp-admin/db-aurora/ping.ts';
 import { DevtoolsGate } from '../components/devtools-gate';
 import appCss from '#apps/webapp-admin/styles.css?url';
@@ -47,6 +50,8 @@ function RootComponent() {
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const ping = useServerFn(pingAurora);
+  const router = useRouter();
+  const { user } = useAuth();
   return (
     <html lang="en">
       <head>
@@ -58,10 +63,21 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
             <Link to="/" className="text-lg font-semibold tracking-tight">
               TanStack AWS Examples Admin
             </Link>
-            <nav>
+            <nav className="flex items-center gap-4">
               <Link to="/db-aurora" className="text-sm text-zinc-300">
                 DB Aurora
               </Link>
+              {user ? (
+                <button
+                  type="button"
+                  className="cursor-pointer text-sm text-zinc-300"
+                  onClick={() => {
+                    void authClient.signOut().then(() => router.navigate({ to: '/sign-in' }));
+                  }}
+                >
+                  Sign out
+                </button>
+              ) : null}
             </nav>
           </header>
           {children}

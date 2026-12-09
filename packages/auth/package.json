@@ -1,0 +1,45 @@
+{
+  "name": "@tanstack-aws/auth",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./tanstack": "./src/tanstack/index.ts",
+    "./tanstack/session": "./src/tanstack/session.ts",
+    "./schema": "./src/schema.ts"
+  },
+  "scripts": {
+    "auth:generate": "better-auth generate --config ./src/cli.ts --output ./src/schema.ts --yes",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "better-auth": "1.7.29"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-rds-data": "3.1175.0",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-start": "^1.170.0",
+    "auth": "1.7.29",
+    "drizzle-orm": "1.0.0-rc.5-5935859",
+    "react": "^19.3.1",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-start": "^1.0.0",
+    "drizzle-orm": ">=1.0.0-rc.1 <2.0.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "@tanstack/react-start": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}

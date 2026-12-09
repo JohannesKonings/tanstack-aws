@@ -1,9 +1,11 @@
+import { App, Stack } from 'aws-cdk-lib';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   webFunctionMaxEnvironmentsForStage,
   webFunctionRateLimitForStage,
 } from '../lambda-reserved-concurrency.ts';
 import { synthesizeWorkloadStack } from '../testing/synthesize-workload-stack.ts';
+import { AdminAuth, PRODUCTION_ADMIN_AUTH_BASE_URL } from './AdminAuth.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -249,6 +251,60 @@ describe('admin server grants and stack outputs', () => {
         'dynamodb:PutItem',
       ]),
     );
+  }, 180_000);
+
+  it('gives the admin function auth settings and a viewer-host function', () => {
+    const resources = resourcesOf(synthesizeWorkloadStack('feature-checkout'));
+    const revision = Object.values(resources).find(
+      (resource) => resource.Type === 'AWS::Lambda::WebFunctionRevision',
+    );
+    if (
+      !revision ||
+      !isRecord(revision.Properties) ||
+      !isRecord(revision.Properties.ServiceConfig)
+    ) {
+      throw new Error('Synthesized template has no web function revision');
+    }
+    const variables = revision.Properties.ServiceConfig.EnvironmentVariables;
+    if (!isRecord(variables)) {
+      throw new Error('Admin web function is missing environment variables');
+    }
+    expect(JSON.stringify(variables.BETTER_AUTH_SECRET)).toContain(
+      'SecretString:BETTER_AUTH_SECRET',
+    );
+    expect(JSON.stringify(variables.GITHUB_CLIENT_ID)).toContain('SecretString:GITHUB_CLIENT_ID');
+    expect(JSON.stringify(variables.MICROSOFT_TENANT_ID)).toContain(
+      'SecretString:MICROSOFT_TENANT_ID',
+    );
+    expect(variables).not.toHaveProperty('BETTER_AUTH_URL');
+
+    const prodAuth = new AdminAuth(new Stack(new App(), 'ProdAuth'), 'AdminAuth', {
+      appStage: 'prod',
+    });
+    expect(prodAuth.environment.BETTER_AUTH_URL).toBe(PRODUCTION_ADMIN_AUTH_BASE_URL);
+    const branchAuth = new AdminAuth(new Stack(new App(), 'BranchAuth'), 'AdminAuth', {
+      appStage: 'feature-checkout',
+    });
+    expect(branchAuth.environment).not.toHaveProperty('BETTER_AUTH_URL');
+
+    const publicVariables = publicWebappFunction(resources).Properties;
+    if (
+      !isRecord(publicVariables) ||
+      !isRecord(publicVariables.Environment) ||
+      !isRecord(publicVariables.Environment.Variables)
+    ) {
+      throw new Error('Public webapp function is missing environment variables');
+    }
+    expect(publicVariables.Environment.Variables).not.toHaveProperty('BETTER_AUTH_SECRET');
+
+    const functions = Object.values(resources).filter(
+      (resource) => resource.Type === 'AWS::CloudFront::Function',
+    );
+    expect(functions).toHaveLength(1);
+    const secrets = Object.values(resources).filter(
+      (resource) => resource.Type === 'AWS::SecretsManager::Secret',
+    );
+    expect(secrets).toHaveLength(1);
   }, 180_000);
 
   it('publishes the admin distribution and web function endpoint', () => {

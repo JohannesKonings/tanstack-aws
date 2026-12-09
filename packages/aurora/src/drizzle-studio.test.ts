@@ -24,7 +24,10 @@ describe('drizzle studio', () => {
         secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:shared',
       },
     });
-    expect(String(config.default.schema)).toContain('person-schema.ts');
+    expect(config.default.schema).toEqual([
+      expect.stringContaining('person-schema.ts'),
+      expect.stringContaining('packages/auth/src/schema.ts'),
+    ]);
     expect(String(config.default.out)).toContain('packages/aurora/migrations');
   });
 

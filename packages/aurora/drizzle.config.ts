@@ -21,5 +21,8 @@ export default defineConfig({
   dialect: 'postgresql',
   driver: 'aws-data-api',
   out: path.join(packageRoot, 'migrations'),
-  schema: path.join(packageRoot, 'src/person-schema.ts'),
+  schema: [
+    path.join(packageRoot, 'src/person-schema.ts'),
+    path.join(packageRoot, '../auth/src/schema.ts'),
+  ],
 });

@@ -90,13 +90,14 @@ sequenceDiagram
 
 ## Migrations
 
-`packages/aurora/src/person-schema.ts` is the schema source. How those tables become page schemas, query columns, and screen types is [Aurora person types and schemas](./aurora-person-types.md). Drizzle Kit writes one folder per migration under `packages/aurora/migrations/`, each with `migration.sql` and `snapshot.json`. There is no `meta/_journal.json`.
+`packages/aurora/src/person-schema.ts` is the person schema source (PostgreSQL schema `default`). Admin sign-in tables come from `packages/auth/src/schema.ts` (PostgreSQL schema `auth`). How the person tables become page schemas, query columns, and screen types is [Aurora person types and schemas](./aurora-person-types.md). Drizzle Kit writes one folder per migration under `packages/aurora/migrations/`, each with `migration.sql` and `snapshot.json`. There is no `meta/_journal.json`.
 
 Deploy applies those files with the Drizzle RDS Data API migrator (`migrateStageDatabaseSchema`) after the stage database exists.
 
 ```mermaid
 flowchart LR
-  schema["person-schema.ts"]
+  person["person-schema.ts"]
+  auth["auth schema"]
   generate["drizzle-kit generate"]
   folder["migrations folder"]
   kit["drizzle-kit migrate"]
@@ -105,7 +106,9 @@ flowchart LR
   maint["Maintenance database"]
   stage["Stage database"]
 
-  schema --> generate --> folder
+  person --> generate
+  auth --> generate
+  generate --> folder
   folder --> kit --> stage
   folder --> deploy
   folder --> local
@@ -120,7 +123,7 @@ These tasks read the deployed workload stack. Set `APP_STAGE` to select a stack 
 
 | Task     | Command                       | Effect                                                                                                                   |
 | -------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Generate | `vp run drizzle-kit:generate` | Write a new migration folder from the person schema.                                                                     |
+| Generate | `vp run drizzle-kit:generate` | Write a new migration folder from the person schema and the auth schema.                                                 |
 | Migrate  | `vp run drizzle-kit:migrate`  | Apply pending SQL with Drizzle Kit. The stage database must already exist.                                               |
 | Studio   | `vp run drizzle-kit:studio`   | Open Drizzle Studio against the stage database.                                                                          |
 | Seed     | `vp run db-aurora:seed`       | Insert 100 persons with addresses, contacts, bank accounts, and employments. Existing rows with those ids stay in place. |
