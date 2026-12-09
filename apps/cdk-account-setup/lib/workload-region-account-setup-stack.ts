@@ -5,13 +5,20 @@ import { Construct } from 'constructs';
 import { AccountLogRetentionPolicy } from './constructs/AccountLogRetentionPolicy.ts';
 import { AgentSpaces } from './constructs/AgentSpaces.ts';
 import { CloudWatchOmniSetup } from './constructs/CloudWatchOmniSetup.ts';
+import { GitHubActionsPentestGate } from './constructs/GitHubActionsPentestGate.ts';
 import { GrokBotAlarmForwarding } from './constructs/GrokBotAlarmForwarding.ts';
 import { OpsAgentSecondaryAccountRole } from './constructs/OpsAgentSecondaryAccountRole.ts';
+import {
+  type SecurityAgentGithubIntegration,
+  SecurityAgentPentest,
+} from './constructs/SecurityAgentPentest.ts';
 import { SharedAuroraPostgresServerlessV2 } from './constructs/SharedAuroraPostgresServerlessV2.ts';
 
 export type WorkloadRegionAccountSetupStackProps = cdk.StackProps & {
   readonly securityAgent?: boolean;
   readonly devopsAgent?: boolean;
+  /** Present after the GitHub repository is connected in Security Agent. */
+  readonly securityAgentGithubIntegration?: SecurityAgentGithubIntegration;
   readonly cloudWatchOmniAdminRoleArn: string;
   /** Account key from `AccountFoundationStack`. Aurora storage and credentials stay encrypted with this key. */
   readonly encryptionKey: IKey;
@@ -27,9 +34,23 @@ export class WorkloadRegionAccountSetupStack extends cdk.Stack {
 
     new AccountLogRetentionPolicy(this, 'AccountLogRetentionPolicy');
 
-    new AgentSpaces(this, 'AgentSpaces', {
-      securityAgent: props.securityAgent ?? true,
+    const securityAgent = props.securityAgent ?? true;
+    const agentSpaces = new AgentSpaces(this, 'AgentSpaces', {
+      securityAgent,
       devopsAgent: props.devopsAgent ?? true,
+    });
+    const pentest = new SecurityAgentPentest(this, 'SecurityAgentPentest', {
+      enabled: securityAgent,
+      ...(agentSpaces.securityAgentSpaceId
+        ? { agentSpaceId: agentSpaces.securityAgentSpaceId }
+        : {}),
+      ...(props.securityAgentGithubIntegration
+        ? { githubIntegration: props.securityAgentGithubIntegration }
+        : {}),
+    });
+    pentest.node.addDependency(agentSpaces);
+    new GitHubActionsPentestGate(this, 'GitHubActionsPentestGate', {
+      enabled: securityAgent,
     });
 
     // IAM is global. This is the account-level stack in us-east-2, the region

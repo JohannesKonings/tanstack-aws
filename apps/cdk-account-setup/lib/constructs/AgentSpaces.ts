@@ -1,4 +1,4 @@
-import { ArnFormat, Aws, Stack, Validations } from 'aws-cdk-lib';
+import { ArnFormat, Aws, CfnOutput, Stack, Validations } from 'aws-cdk-lib';
 import * as devopsagent from 'aws-cdk-lib/aws-devopsagent';
 import {
   CfnRole,
@@ -9,20 +9,16 @@ import {
 } from 'aws-cdk-lib/aws-iam';
 import * as securityagent from 'aws-cdk-lib/aws-securityagent';
 import { Construct } from 'constructs';
+import {
+  SECURITY_AGENT_APEX_DOMAIN,
+  SecurityAgentDomainVerification,
+} from './SecurityAgentDomainVerification.ts';
 
 const SECURITY_AGENT_SPACE_NAME = 'tanstack-aws-security';
 const SECURITY_AGENT_SERVICE_PRINCIPAL = 'securityagent.amazonaws.com';
 const SECURITY_AGENT_WEB_APP_POLICY = 'service-role/AWSSecurityAgentWebAppPolicy';
 /** DNS TXT ownership check. The token is created with the target domain. */
 const SECURITY_AGENT_DNS_TXT_VERIFICATION = 'DNS_TXT';
-/**
- * Production hostnames registered on the Security Agent space.
- * The workload app looks up this zone; this stack does not own it.
- */
-const SECURITY_AGENT_TARGET_DOMAINS = [
-  'tanstack-aws-examples.com',
-  'admin.tanstack-aws-examples.com',
-] as const;
 const IDENTITY_CENTER_CONTEXT_PROVIDER = 'arn:aws:iam::aws:contextProvider/IdentityCenter';
 const DEVOPS_AGENT_SPACE_NAME = 'tanstack-aws-devops';
 const DEVOPS_AGENT_SERVICE_PRINCIPAL = 'aidevops.amazonaws.com';
@@ -36,11 +32,14 @@ export type AgentSpacesProps = {
 
 /** Security Agent web application and agent space, plus the DevOps Agent space, in the workload region. */
 export class AgentSpaces extends Construct {
+  /** Set when the Security Agent space is created. */
+  readonly securityAgentSpaceId?: string;
+
   constructor(scope: Construct, id: string, props: AgentSpacesProps) {
     super(scope, id);
 
     if (props.securityAgent) {
-      addSecurityAgent(this);
+      this.securityAgentSpaceId = addSecurityAgent(this);
     }
 
     if (!props.devopsAgent) {
@@ -129,7 +128,7 @@ export class AgentSpaces extends Construct {
   }
 }
 
-function addSecurityAgent(scope: Construct): void {
+function addSecurityAgent(scope: Construct): string {
   const stack = Stack.of(scope);
   const sourceArns = [
     stack.formatArn({
@@ -212,21 +211,27 @@ function addSecurityAgent(scope: Construct): void {
     },
   );
 
-  const targetDomains = SECURITY_AGENT_TARGET_DOMAINS.map((domainName) => {
-    const targetDomain = new securityagent.CfnTargetDomain(
-      scope,
-      targetDomainConstructId(domainName),
-      {
-        targetDomainName: domainName,
-        verificationMethod: SECURITY_AGENT_DNS_TXT_VERIFICATION,
-      },
-    );
-    acknowledgeStaleRegionSchema(targetDomain);
-    return targetDomain;
-  });
+  const targetDomain = new securityagent.CfnTargetDomain(
+    scope,
+    targetDomainConstructId(SECURITY_AGENT_APEX_DOMAIN),
+    {
+      targetDomainName: SECURITY_AGENT_APEX_DOMAIN,
+      verificationMethod: SECURITY_AGENT_DNS_TXT_VERIFICATION,
+    },
+  );
+  acknowledgeStaleRegionSchema(targetDomain);
+  new SecurityAgentDomainVerification(scope, 'DomainVerification', { targetDomain });
   const securityAgentSpace = new securityagent.CfnAgentSpace(scope, 'SecurityAgentSpace', {
     name: SECURITY_AGENT_SPACE_NAME,
-    targetDomainIds: targetDomains.map((targetDomain) => targetDomain.attrTargetDomainId),
+    targetDomainIds: [targetDomain.attrTargetDomainId],
+  });
+  new CfnOutput(Stack.of(scope), 'SecurityAgentAgentSpaceId', {
+    value: securityAgentSpace.attrAgentSpaceId,
+    description: 'Security Agent space that owns the production apex and the pentest.',
+  });
+  new CfnOutput(Stack.of(scope), 'SecurityAgentTargetDomainId', {
+    value: targetDomain.attrTargetDomainId,
+    description: 'Verified apex target domain. Subdomains of this name are in scope.',
   });
   const application = new securityagent.CfnApplication(scope, 'Application', {
     roleArn: applicationRole.roleArn,
@@ -237,6 +242,7 @@ function addSecurityAgent(scope: Construct): void {
   }
   acknowledgeStaleRegionSchema(securityAgentSpace);
   acknowledgeStaleRegionSchema(application);
+  return securityAgentSpace.attrAgentSpaceId;
 }
 
 type AssumeRoleConditionValue = string | string[];

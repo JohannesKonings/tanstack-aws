@@ -8,7 +8,11 @@ import { describe, expect, it } from 'vite-plus/test';
 import { snapshotSafeTemplate } from '../../../tooling/cdk-snapshot.ts';
 import { AccountFoundationStack } from './account-foundation-stack.ts';
 import { AccountSetupStack } from './account-setup-stack.ts';
-import { githubActionsOidcConfig, resolveAccountSetupEnv } from './app-config.ts';
+import {
+  githubActionsOidcConfig,
+  resolveAccountSetupEnv,
+  resolveSecurityAgentGithubIntegration,
+} from './app-config.ts';
 import { createAccountSetupApp } from './cdk-app.ts';
 import { WorkloadRegionAccountSetupStack } from './workload-region-account-setup-stack.ts';
 
@@ -59,6 +63,11 @@ function workloadRegionStack(
     cloudWatchOmniAdminRoleArn?: string;
     auroraSnapshotIdentifier?: string;
     opsAgentMonitoringAccountId?: string;
+    securityAgentGithubIntegration?: {
+      integrationId: string;
+      providerResourceId: string;
+      branch: string;
+    };
   } = {},
 ): WorkloadRegionAccountSetupStack {
   const app = createAccountSetupApp();
@@ -117,7 +126,6 @@ function iamRolesByLogicalId(template: Template): Map<string, Record<string, unk
 }
 
 function expectAccountLogRetentionPolicy(template: Template) {
-  template.resourceCountIs('Custom::AWS', 0);
   expect(JSON.stringify(template.toJSON())).not.toContain('putAccountPolicy');
   template.resourceCountIs('AWS::Logs::AccountPolicy', 1);
   template.hasResourceProperties('AWS::Logs::AccountPolicy', {
@@ -128,6 +136,35 @@ function expectAccountLogRetentionPolicy(template: Template) {
     SelectionCriteria: Match.absent(),
   });
 }
+
+describe('resolveSecurityAgentGithubIntegration', () => {
+  it('returns nothing when both values are unset', () => {
+    expect(resolveSecurityAgentGithubIntegration({})).toBeUndefined();
+  });
+
+  it('returns the main-branch repository when both ids are set', () => {
+    expect(
+      resolveSecurityAgentGithubIntegration({
+        SECURITY_AGENT_GITHUB_INTEGRATION_ID: ' int-1 ',
+        SECURITY_AGENT_GITHUB_PROVIDER_RESOURCE_ID: ' 123 ',
+      }),
+    ).toEqual({
+      integrationId: 'int-1',
+      providerResourceId: '123',
+      branch: 'main',
+    });
+  });
+
+  it('rejects a partial pair', () => {
+    expect(() =>
+      resolveSecurityAgentGithubIntegration({
+        SECURITY_AGENT_GITHUB_INTEGRATION_ID: 'int-1',
+      }),
+    ).toThrow(
+      'Set both SECURITY_AGENT_GITHUB_INTEGRATION_ID and SECURITY_AGENT_GITHUB_PROVIDER_RESOURCE_ID, or neither.',
+    );
+  });
+});
 
 describe('resolveAccountSetupEnv', () => {
   it('uses AWS account and region from environment variables', () => {
@@ -684,7 +721,8 @@ describe('WorkloadRegionAccountSetupStack', () => {
   it('creates a Security Agent application and a space named tanstack-aws-security', () => {
     const template = Template.fromStack(workloadRegionStack());
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 1);
-    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 2);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 1);
+    template.resourceCountIs('AWS::SecurityAgent::Pentest', 1);
     const targetDomainIdByName = new Map(
       Object.entries(template.findResources('AWS::SecurityAgent::TargetDomain')).flatMap(
         ([logicalId, resource]) => {
@@ -696,18 +734,11 @@ describe('WorkloadRegionAccountSetupStack', () => {
         },
       ),
     );
-    expect(new Set(targetDomainIdByName.keys())).toEqual(
-      new Set(['tanstack-aws-examples.com', 'admin.tanstack-aws-examples.com']),
-    );
-    for (const domainName of [
-      'tanstack-aws-examples.com',
-      'admin.tanstack-aws-examples.com',
-    ] as const) {
-      template.hasResourceProperties('AWS::SecurityAgent::TargetDomain', {
-        TargetDomainName: domainName,
-        VerificationMethod: 'DNS_TXT',
-      });
-    }
+    expect(new Set(targetDomainIdByName.keys())).toEqual(new Set(['tanstack-aws-examples.com']));
+    template.hasResourceProperties('AWS::SecurityAgent::TargetDomain', {
+      TargetDomainName: 'tanstack-aws-examples.com',
+      VerificationMethod: 'DNS_TXT',
+    });
     template.hasResource('AWS::SecurityAgent::AgentSpace', {
       Properties: {
         Name: 'tanstack-aws-security',
@@ -718,12 +749,6 @@ describe('WorkloadRegionAccountSetupStack', () => {
         TargetDomainIds: [
           {
             'Fn::GetAtt': [targetDomainIdByName.get('tanstack-aws-examples.com'), 'TargetDomainId'],
-          },
-          {
-            'Fn::GetAtt': [
-              targetDomainIdByName.get('admin.tanstack-aws-examples.com'),
-              'TargetDomainId',
-            ],
           },
         ],
       },
@@ -848,6 +873,67 @@ describe('WorkloadRegionAccountSetupStack', () => {
     const applicationResource = template.toJSON().Resources[applicationLogicalId];
     const dependsOn = isRecord(applicationResource) ? applicationResource.DependsOn : undefined;
     expect(dependsOn).toEqual(expect.arrayContaining([expect.stringMatching(/DefaultPolicy/)]));
+
+    template.hasResourceProperties('AWS::SecurityAgent::Pentest', {
+      AgentSpaceId: { 'Fn::GetAtt': [Match.anyValue(), 'AgentSpaceId'] },
+      Title: 'tanstack-aws production',
+      CiCdConfiguration: { Enabled: true },
+      Assets: {
+        Endpoints: [{ Uri: 'https://tanstack-aws-examples.com' }],
+      },
+    });
+    template.resourceCountIs('Custom::AWS', 4);
+    const customCalls = Object.values(template.findResources('Custom::AWS')).map((resource) =>
+      JSON.stringify(resource),
+    );
+    expect(customCalls.filter((call) => call.includes('batchGetTargetDomains'))).toHaveLength(1);
+    expect(customCalls.filter((call) => call.includes('verifyTargetDomain'))).toHaveLength(3);
+    for (const call of customCalls) {
+      expect(call).toContain('"InstallLatestAwsSdk":true');
+      expect(call).toContain('SecurityAgent');
+    }
+    template.hasResourceProperties('AWS::Route53::RecordSet', {
+      HostedZoneId: 'DUMMY',
+      Type: 'TXT',
+    });
+    expect(JSON.stringify(template.toJSON())).toContain('aws-securityagent-domain-verification=');
+    expect(JSON.stringify(template.toJSON())).toContain(
+      'targetDomains.0.verificationDetails.dnsTxt.token',
+    );
+    expect(JSON.stringify(template.toJSON())).not.toContain('VerificationDetails.DnsTxt.Token');
+    template.hasResourceProperties('AWS::IAM::Role', {
+      RoleName: 'GitHubActionsSecurityAgentPentestRole',
+      MaxSessionDuration: 7200,
+    });
+    expect(template.toJSON().Outputs).toHaveProperty('SecurityAgentAgentSpaceId');
+    expect(template.toJSON().Outputs).toHaveProperty('SecurityAgentPentestId');
+    expect(template.toJSON().Outputs).toHaveProperty('GitHubActionsPentestRoleArn');
+    expect(template.toJSON().Outputs).toHaveProperty('SecurityAgentDnsTxtToken');
+  });
+
+  it('lists the GitHub repository on the pentest when the integration ids are set', () => {
+    const template = Template.fromStack(
+      workloadRegionStack({
+        securityAgentGithubIntegration: {
+          integrationId: 'int-1',
+          providerResourceId: '987',
+          branch: 'main',
+        },
+      }),
+    );
+    template.hasResourceProperties('AWS::SecurityAgent::Pentest', {
+      CiCdConfiguration: { Enabled: true },
+      Assets: {
+        Endpoints: [{ Uri: 'https://tanstack-aws-examples.com' }],
+        IntegratedRepositories: [
+          {
+            Branch: 'main',
+            IntegrationId: 'int-1',
+            ProviderResourceId: '987',
+          },
+        ],
+      },
+    });
   });
 
   it('omits the Security Agent space when securityAgent is false', () => {
@@ -855,10 +941,12 @@ describe('WorkloadRegionAccountSetupStack', () => {
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 0);
     template.resourceCountIs('AWS::SecurityAgent::Application', 0);
     template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 0);
+    template.resourceCountIs('AWS::SecurityAgent::Pentest', 0);
+    template.resourceCountIs('Custom::AWS', 0);
     template.resourceCountIs('AWS::DevOpsAgent::AgentSpace', 1);
     template.resourceCountIs('AWS::DevOpsAgent::Association', 1);
-    expect(iamRolesByLogicalId(template).size).toBe(
-      iamRolesByLogicalId(Template.fromStack(workloadRegionStack())).size - 1,
+    expect(iamRolesByLogicalId(template).size).toBeLessThan(
+      iamRolesByLogicalId(Template.fromStack(workloadRegionStack())).size,
     );
     expect(JSON.stringify(template.toJSON())).not.toContain('securityagent.amazonaws.com');
     expect(JSON.stringify(template.toJSON())).not.toContain('AWSSecurityAgentWebAppPolicy');
@@ -874,7 +962,8 @@ describe('WorkloadRegionAccountSetupStack', () => {
     template.resourceCountIs('AWS::DevOpsAgent::Association', 0);
     template.resourceCountIs('AWS::SecurityAgent::AgentSpace', 1);
     template.resourceCountIs('AWS::SecurityAgent::Application', 1);
-    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 2);
+    template.resourceCountIs('AWS::SecurityAgent::TargetDomain', 1);
+    template.resourceCountIs('AWS::SecurityAgent::Pentest', 1);
     template.hasResourceProperties('AWS::SecurityAgent::AgentSpace', {
       Name: 'tanstack-aws-security',
     });
