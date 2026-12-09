@@ -4,7 +4,7 @@ Webapp admin signs in with GitHub or Microsoft Entra ID. There is no email and p
 
 ## What you set by hand
 
-Each stage has a Secrets Manager secret named `tanstack-aws/<stage>/webapp-admin/auth`. CloudFormation creates it with placeholder JSON and does not overwrite it on later deploys. Replace the whole JSON. Drop the `unused` key that CloudFormation adds so it can generate the first version.
+Each stage has a Secrets Manager secret named `tanstack-aws/<stage>/webapp-admin/auth`. CloudFormation creates it with placeholder JSON and does not overwrite it on later deploys. Replace the whole JSON. Drop the `unused` key that CloudFormation adds so it can generate the first version. The admin function's environment receives the secret ARN in `ADMIN_AUTH_SECRET_ARN`. The JSON values are not environment variables.
 
 ```json
 {
@@ -21,7 +21,7 @@ Each stage has a Secrets Manager secret named `tanstack-aws/<stage>/webapp-admin
 
 `MICROSOFT_TENANT_ID` is the directory tenant id of the Entra app registration. Use that tenant, not `common`, so only accounts in that directory can sign in.
 
-Local `vp -C apps/webapp-admin dev` reads the same names from the environment, plus `BETTER_AUTH_URL=http://localhost:3001`. The dev server does not copy this secret from stack outputs.
+Local `vp -C apps/webapp-admin dev` reads the same names from the environment, plus `BETTER_AUTH_URL=http://localhost:3001`. Leave `ADMIN_AUTH_SECRET_ARN` unset. The dev server then reads these names from the environment and does not call Secrets Manager. It does not copy this secret from stack outputs.
 
 ## Callback URLs
 
@@ -54,4 +54,4 @@ One GitHub OAuth app and one Entra app registration can list every redirect URI.
 
 ## After the secret changes
 
-The admin Lambda reads the secret at startup through CloudFormation dynamic references. A secret change is not a deploy. Update the function's environment, or redeploy the workload stack, so the new values are resolved. Then open `/sign-in` and use either provider. The next page is `/`.
+The admin Lambda reads the secret when it handles a request. AWS Lambda Powertools (`getSecret`, JSON transform) keeps that JSON in memory for five minutes, then calls Secrets Manager again. The function builds the Better Auth instance from the JSON and keeps that instance until the JSON changes. A secret change is not a deploy. After the five minutes, the next read uses the new JSON and the auth instance is rebuilt. Then open `/sign-in` and use either provider. The next page is `/`.

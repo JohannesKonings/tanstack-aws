@@ -83,7 +83,13 @@ export class TanstackAwsStack extends cdk.Stack {
       value: `https://${adminDistributionDomain}`,
     });
 
-    const adminEndpoint = admin.webFunction?.endpoint.domainName;
+    const adminWebFunction = admin.webFunction;
+    if (!adminWebFunction) {
+      throw new Error('Webapp admin is missing its web function');
+    }
+    adminAuth.grantRead(adminWebFunction);
+
+    const adminEndpoint = adminWebFunction.endpoint.domainName;
     if (adminEndpoint) {
       new cdk.CfnOutput(this, 'WebappAdminWebFunctionEndpointDomain', {
         exportName: `${this.stackName}-WebappAdminWebFunctionEndpointDomain`,
