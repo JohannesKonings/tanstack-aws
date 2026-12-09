@@ -12,10 +12,27 @@ describe('admin auth base URL', () => {
     ).toBe('https://admin.tanstack-aws-examples.com');
   });
 
-  it('uses the CloudFront viewer host when the stage has no fixed hostname', () => {
+  it('uses the CloudFront viewer host and CloudFront-Forwarded-Proto when the stage has no fixed hostname', () => {
+    const request = requestWith({
+      'cloudfront-forwarded-proto': 'https',
+      'x-forwarded-host': 'd111.cloudfront.net',
+      'x-forwarded-proto': 'http',
+    });
+    expect(resolveAuthBaseUrl(request, {})).toBe('https://d111.cloudfront.net');
+  });
+
+  it('follows CloudFront-Forwarded-Proto when CloudFront reports http', () => {
+    const request = requestWith({
+      'cloudfront-forwarded-proto': 'http',
+      'x-forwarded-host': 'd111.cloudfront.net',
+    });
+    expect(resolveAuthBaseUrl(request, {})).toBe('http://d111.cloudfront.net');
+  });
+
+  it('uses https for a public host when CloudFront does not send a protocol', () => {
     const request = requestWith({
       'x-forwarded-host': 'd111.cloudfront.net',
-      'x-forwarded-proto': 'https',
+      'x-forwarded-proto': 'http',
     });
     expect(resolveAuthBaseUrl(request, {})).toBe('https://d111.cloudfront.net');
   });

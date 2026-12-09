@@ -40,14 +40,17 @@ import { preserveProtectedStageWebAcl } from './ProtectedStageWebAcl.ts';
 // five additional cache behaviors (excluding the default SSR behavior).
 const CLOUDFRONT_FREE_PLAN_MAX_CACHE_BEHAVIORS = 5;
 
-/** CloudFront Functions viewer-request. Overwrites any client-supplied forwarded host. */
+/**
+ * CloudFront Functions viewer-request. Overwrites any client-supplied forwarded host.
+ * `X-Forwarded-Proto` is a disallowed edge-function header, so this function must not set it:
+ * https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html
+ */
 const viewerHostFunctionCode = `function handler(event) {
   var request = event.request;
   var hostHeader = request.headers.host;
   if (hostHeader && hostHeader.value) {
     request.headers['x-forwarded-host'] = { value: hostHeader.value };
   }
-  request.headers['x-forwarded-proto'] = { value: 'https' };
   return request;
 }
 `;
@@ -181,6 +184,8 @@ export class WebappDistribution extends Construct {
       // CloudFront buffers the entire response when compression is enabled
       compress: false,
       origin,
+      // AllViewerExceptHostHeader forwards CloudFront-Forwarded-Proto to Lambda
+      // Web Function origins. Admin auth uses that header for the callback scheme.
       originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
       responseHeadersPolicy: ResponseHeadersPolicy.SECURITY_HEADERS,
       viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
