@@ -902,8 +902,36 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
     "AgentSpacesSecurityAgentSpace5FCFD0D4": {
       "Properties": {
         "Name": "tanstack-aws-security",
+        "TargetDomainIds": [
+          {
+            "Fn::GetAtt": [
+              "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+              "TargetDomainId",
+            ],
+          },
+          {
+            "Fn::GetAtt": [
+              "AgentSpacesTargetDomainAdminTanstackAwsExamplesComE1F8E255",
+              "TargetDomainId",
+            ],
+          },
+        ],
       },
       "Type": "AWS::SecurityAgent::AgentSpace",
+    },
+    "AgentSpacesTargetDomainAdminTanstackAwsExamplesComE1F8E255": {
+      "Properties": {
+        "TargetDomainName": "admin.tanstack-aws-examples.com",
+        "VerificationMethod": "DNS_TXT",
+      },
+      "Type": "AWS::SecurityAgent::TargetDomain",
+    },
+    "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77": {
+      "Properties": {
+        "TargetDomainName": "tanstack-aws-examples.com",
+        "VerificationMethod": "DNS_TXT",
+      },
+      "Type": "AWS::SecurityAgent::TargetDomain",
     },
     "CloudWatchOmniSetupAdminAccessGrantAF02E79D": {
       "Properties": {
