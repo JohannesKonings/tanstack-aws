@@ -19,8 +19,9 @@ this repository can rely on.
 - Account KMS key (`alias/account`) and Secrets Manager secret `envs` in
   `us-east-2` (`AccountFoundationStack`), read by Varlock
 - Mandatory account-wide resource tagging (`ResourceScope=account-wide`)
-- Security Agent target domains for `tanstack-aws-examples.com` and
-  `admin.tanstack-aws-examples.com` on the space `tanstack-aws-security`
+- Security Agent application, agent space `tanstack-aws-security`, the apex
+  target domain `tanstack-aws-examples.com`, and the production pentest.
+  See [Security Agent](../../docs/security-agent.md)
 
 This package intentionally does not contain application resources.
 
@@ -169,47 +170,19 @@ Synth fails when the key is missing or is not 12 digits. Create the key
 before the next account setup deploy. Output is
 `OpsAgentSecondaryAccountRoleArn`.
 
-### Security Agent target domains
+### Security Agent
 
-`WorkloadRegionAccountSetupStack` registers two target domains on the Security
-Agent space `tanstack-aws-security` when `securityAgent` is on (the default):
+`WorkloadRegionAccountSetupStack` creates the Security Agent application, the
+space `tanstack-aws-security`, the apex target domain
+`tanstack-aws-examples.com`, the ownership TXT record, and the production
+pentest when `securityAgent` is on (the default). A verified apex covers
+`admin.tanstack-aws-examples.com`. Turning `securityAgent` off removes those
+resources.
 
-| Domain                            | Verification |
-| --------------------------------- | ------------ |
-| `tanstack-aws-examples.com`       | `DNS_TXT`    |
-| `admin.tanstack-aws-examples.com` | `DNS_TXT`    |
-
-Each domain is an `AWS::SecurityAgent::TargetDomain`. The space lists both
-ids in `TargetDomainIds`. The list lives in one constant in
-`lib/constructs/AgentSpaces.ts`. Turning `securityAgent` off removes the space,
-the web application, and both target domains.
-
-AWS creates the TXT token when the target domain is created. CloudFormation
-returns it on `VerificationDetails` (`DnsTxt.DnsRecordName`, `DnsTxt.Token`).
-This stack does not write that record. The hosted zone
-`tanstack-aws-examples.com` is not a resource here. The workload app looks the
-zone up by name for the production viewer certificate and alias records
-(`ViewerCertificate`, `WebappDistribution`).
-
-After this stack deploys, verify ownership in the Security Agent console for
-the space `tanstack-aws-security`:
-
-1. For each target domain whose status is `PENDING`, choose **One-click
-   verification**. The zone is in this account, so Security Agent creates the
-   TXT record and completes verification.
-2. DNS TXT verification of an apex covers its subdomains for penetration
-   tests. `admin.tanstack-aws-examples.com` is still its own target domain. If
-   it stays `PENDING` after the apex verifies, one-click that domain too.
-
-If one-click is unavailable, copy `VerificationDetails.DnsTxt` from the target
-domain, add that TXT record in the hosted zone, then choose **Verify**.
-
-References:
-
-- [AWS::SecurityAgent::TargetDomain](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityagent-targetdomain.html)
-- [AWS::SecurityAgent::AgentSpace `TargetDomainIds`](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityagent-agentspace.html)
-- [DnsVerification](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-securityagent-targetdomain-dnsverification.html)
-- [Enable an application domain](https://docs.aws.amazon.com/securityagent/latest/userguide/enable-test-domain.html)
+The TXT token is read with `BatchGetTargetDomains` and written into the
+hosted zone the workload app already uses. `verifyTargetDomain` runs on create
+and update. Setup, the console resources that must be deleted first, and the
+manual pentest workflow are in [Security Agent](../../docs/security-agent.md).
 
 ### Shared Aurora SSM Parameters
 
@@ -251,8 +224,9 @@ Required deployment order across the repository:
    creates `alias/account` and the `envs` secret
 3. Workload region account setup stack (`WorkloadRegionAccountSetupStack`,
    `us-east-2`), which encrypts Aurora storage and the credentials secret with
-   that key, creates `DevOpsAgentRole-SecondaryAccount`, and forwards
-   CloudWatch alarms using the webhook URL and token from that secret
+   that key, creates the Security Agent space and pentest, creates
+   `DevOpsAgentRole-SecondaryAccount`, and forwards CloudWatch alarms using
+   the webhook URL and token from that secret
 4. Application workload stacks (`TanstackAwsStack-*`, automated through main
    application deploy workflows)
 

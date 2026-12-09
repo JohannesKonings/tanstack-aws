@@ -570,6 +570,15 @@ exports[`AccountSetupStack > creates GitHub OIDC deployment resources for this r
 exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serverless v2 infrastructure with Data API enabled 1`] = `
 {
   "Outputs": {
+    "GitHubActionsPentestRoleArn": {
+      "Description": "OIDC role for the manual Security Agent pentest workflow. The workflow derives this name from the account id unless AWS_SECURITY_AGENT_PENTEST_ROLE_ARN is set.",
+      "Value": {
+        "Fn::GetAtt": [
+          "GitHubActionsPentestGateRoleF51E8785",
+          "Arn",
+        ],
+      },
+    },
     "GrokBotAlarmDlqArn": {
       "Description": "Dead-letter queue for failed Grok Bot alarm webhook posts.",
       "Value": {
@@ -594,6 +603,70 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         "Fn::GetAtt": [
           "OpsAgentSecondaryAccountRoleECA0CB9F",
           "Arn",
+        ],
+      },
+    },
+    "SecurityAgentAgentSpaceId": {
+      "Description": "Security Agent space that owns the production apex and the pentest.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentSpacesSecurityAgentSpace5FCFD0D4",
+          "AgentSpaceId",
+        ],
+      },
+    },
+    "SecurityAgentDnsTxtRecordName": {
+      "Description": "TXT name from BatchGetTargetDomains verificationDetails.dnsTxt.dnsRecordName, relative to the apex zone. Confirm on the first deploy.",
+      "Value": {
+        "Fn::Select": [
+          0,
+          {
+            "Fn::Split": [
+              ".tanstack-aws-examples.com",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+                  "targetDomains.0.verificationDetails.dnsTxt.dnsRecordName",
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    "SecurityAgentDnsTxtToken": {
+      "Description": "verificationDetails.dnsTxt.token as returned. Confirm whether it already includes aws-securityagent-domain-verification=.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+          "targetDomains.0.verificationDetails.dnsTxt.token",
+        ],
+      },
+    },
+    "SecurityAgentPentestId": {
+      "Description": "Penetration test the manual GitHub Actions workflow starts. CI/CD mode is enabled.",
+      "Value": {
+        "Fn::GetAtt": [
+          "SecurityAgentPentest5AF3963A",
+          "PentestId",
+        ],
+      },
+    },
+    "SecurityAgentTargetDomainId": {
+      "Description": "Verified apex target domain. Subdomains of this name are in scope.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+          "TargetDomainId",
+        ],
+      },
+    },
+    "SecurityAgentTargetDomainVerificationStatus": {
+      "Description": "Status from the last verifyTargetDomain call. PENDING means DNS was not visible yet; update the stack to call verify again.",
+      "Value": {
+        "Fn::GetAtt": [
+          "AgentSpacesDomainVerificationVerifyTargetDomain3F4D9D03D",
+          "status",
         ],
       },
     },
@@ -630,6 +703,78 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
     },
   },
   "Resources": {
+    "AWS679f53fac002430cb0da5b7982bd22872D164C4C": {
+      "DependsOn": [
+        "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "<cdk-bootstrap-role>",
+          "S3Key": "<hash>.zip",
+        },
+        "Handler": "index.handler",
+        "MemorySize": 512,
+        "Role": {
+          "Fn::GetAtt": [
+            "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 300,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "AWS679f53fac002430cb0da5b7982bd2287LogGroup449FB7C2": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Join": [
+            "",
+            [
+              "/aws/lambda/",
+              {
+                "Ref": "AWS679f53fac002430cb0da5b7982bd22872D164C4C",
+              },
+            ],
+          ],
+        },
+        "RetentionInDays": 731,
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+              ],
+            ],
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
     "AccountLogRetentionPolicyCD2A5DD8": {
       "Properties": {
         "PolicyDocument": "{"retentionInDays":30,"enforcementMode":"RETROACTIVE"}",
@@ -832,6 +977,752 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
       },
       "Type": "AWS::DevOpsAgent::AgentSpace",
     },
+    "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C": {
+      "DependsOn": [
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+      ],
+      "Properties": {
+        "Comment": "Security Agent domain ownership. One value is Token as returned. The other adds aws-securityagent-domain-verification= so either API shape matches.",
+        "HostedZoneId": "<redacted-name>",
+        "Name": {
+          "Fn::Join": [
+            "",
+            [
+              {
+                "Fn::Select": [
+                  0,
+                  {
+                    "Fn::Split": [
+                      ".tanstack-aws-examples.com",
+                      {
+                        "Fn::GetAtt": [
+                          "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+                          "targetDomains.0.verificationDetails.dnsTxt.dnsRecordName",
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              ".tanstack-aws-examples.com.",
+            ],
+          ],
+        },
+        "ResourceRecords": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                """,
+                {
+                  "Fn::GetAtt": [
+                    "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+                    "targetDomains.0.verificationDetails.dnsTxt.token",
+                  ],
+                },
+                """,
+              ],
+            ],
+          },
+          {
+            "Fn::Join": [
+              "",
+              [
+                ""aws-securityagent-domain-verification=",
+                {
+                  "Fn::GetAtt": [
+                    "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+                    "targetDomains.0.verificationDetails.dnsTxt.token",
+                  ],
+                },
+                """,
+              ],
+            ],
+          },
+        ],
+        "TTL": "60",
+        "Type": "TXT",
+      },
+      "Type": "AWS::Route53::RecordSet",
+    },
+    "AgentSpacesDomainVerificationPause2F43A34B6": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+        "AgentSpacesDomainVerificationVerifyTargetDomain171FFD185",
+      ],
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+            "Arn",
+          ],
+        },
+        "attempt": "2",
+        "seconds": "20",
+      },
+      "Type": "AWS::CloudFormation::CustomResource",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "AgentSpacesDomainVerificationPause316AED789": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+        "AgentSpacesDomainVerificationVerifyTargetDomain275AC2A77",
+      ],
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+            "Arn",
+          ],
+        },
+        "attempt": "3",
+        "seconds": "20",
+      },
+      "Type": "AWS::CloudFormation::CustomResource",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43",
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+      ],
+      "Properties": {
+        "Create": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"batchGetTargetDomains","parameters":{"targetDomainIds":["",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""]},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "target-domain-verification",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                  ],
+                ],
+              },
+              ""}}",
+            ],
+          ],
+        },
+        "InstallLatestAwsSdk": true,
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWS679f53fac002430cb0da5b7982bd22872D164C4C",
+            "Arn",
+          ],
+        },
+        "Update": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"batchGetTargetDomains","parameters":{"targetDomainIds":["",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""]},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "target-domain-verification",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                  ],
+                ],
+              },
+              ""}}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWS",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43": {
+      "DependsOn": [
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+      ],
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "securityagent:BatchGetTargetDomains",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "ReadTargetDomainVerification",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43",
+        "Roles": [
+          {
+            "Ref": "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "AgentSpacesDomainVerificationVerificationPause02D4FE2C": {
+      "DependsOn": [
+        "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169",
+      ],
+      "Properties": {
+        "Code": {
+          "ZipFile": "
+      exports.handler = async function (event) {
+        if (event.RequestType === 'Delete') {
+          return;
+        }
+        const seconds = Number(event.ResourceProperties.seconds);
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+        return {
+          PhysicalResourceId: 'security-agent-verification-pause-' + event.ResourceProperties.attempt,
+        };
+      };
+    ",
+        },
+        "Description": "Waits before the next Security Agent verifyTargetDomain call.",
+        "Handler": "index.handler",
+        "MemorySize": 256,
+        "Role": {
+          "Fn::GetAtt": [
+            "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs26.x",
+        "Timeout": 60,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseLogGroupA1C4502E": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Join": [
+            "",
+            [
+              "/aws/lambda/",
+              {
+                "Ref": "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+              },
+            ],
+          ],
+        },
+        "RetentionInDays": 731,
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086": {
+      "DependsOn": [
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+      ],
+      "Properties": {
+        "Code": {
+          "S3Bucket": "<cdk-bootstrap-role>",
+          "S3Key": "<hash>.zip",
+        },
+        "Description": "AWS CDK resource provider framework - onEvent (WorkloadRegionAccountSetupStack/AgentSpaces/DomainVerification/VerificationPauseProvider)",
+        "Environment": {
+          "Variables": {
+            "USER_ON_EVENT_FUNCTION_ARN": {
+              "Fn::GetAtt": [
+                "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+                "Arn",
+              ],
+            },
+          },
+        },
+        "Handler": "framework.onEvent",
+        "LoggingConfig": {
+          "ApplicationLogLevel": "FATAL",
+          "LogFormat": "JSON",
+        },
+        "Role": {
+          "Fn::GetAtt": [
+            "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+            "Arn",
+          ],
+        },
+        "Runtime": "nodejs24.x",
+        "Timeout": 900,
+      },
+      "Type": "AWS::Lambda::Function",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventLogGroup8F75C3FA": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Join": [
+            "",
+            [
+              "/aws/lambda/",
+              {
+                "Ref": "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+              },
+            ],
+          ],
+        },
+        "RetentionInDays": 731,
+      },
+      "Type": "AWS::Logs::LogGroup",
+      "UpdateReplacePolicy": "Retain",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "lambda:InvokeFunction",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+                    "Arn",
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+                          "Arn",
+                        ],
+                      },
+                      ":*",
+                    ],
+                  ],
+                },
+              ],
+            },
+            {
+              "Action": "lambda:GetFunction",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+                  "Arn",
+                ],
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4",
+        "Roles": [
+          {
+            "Ref": "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+              ],
+            ],
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com",
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "ManagedPolicyArns": [
+          {
+            "Fn::Join": [
+              "",
+              [
+                "arn:",
+                {
+                  "Ref": "AWS::Partition",
+                },
+                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+              ],
+            ],
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain171FFD185": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C",
+        "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+      ],
+      "Properties": {
+        "Create": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "1",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+        "InstallLatestAwsSdk": true,
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWS679f53fac002430cb0da5b7982bd22872D164C4C",
+            "Arn",
+          ],
+        },
+        "Update": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "1",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWS",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51": {
+      "DependsOn": [
+        "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C",
+      ],
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "securityagent:VerifyTargetDomain",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "VerifyTargetDomain",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+        "Roles": [
+          {
+            "Ref": "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain275AC2A77": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationPause2F43A34B6",
+        "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+      ],
+      "Properties": {
+        "Create": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "2",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+        "InstallLatestAwsSdk": true,
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWS679f53fac002430cb0da5b7982bd22872D164C4C",
+            "Arn",
+          ],
+        },
+        "Update": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "2",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWS",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF": {
+      "DependsOn": [
+        "AgentSpacesDomainVerificationPause2F43A34B6",
+      ],
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "securityagent:VerifyTargetDomain",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "VerifyTargetDomain",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+        "Roles": [
+          {
+            "Ref": "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96": {
+      "DependsOn": [
+        "AgentSpacesDomainVerificationPause316AED789",
+      ],
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "securityagent:VerifyTargetDomain",
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "VerifyTargetDomain",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96",
+        "Roles": [
+          {
+            "Ref": "AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "AgentSpacesDomainVerificationVerifyTargetDomain3F4D9D03D": {
+      "DeletionPolicy": "Delete",
+      "DependsOn": [
+        "AgentSpacesDomainVerificationPause316AED789",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96",
+      ],
+      "Properties": {
+        "Create": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "3",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+        "InstallLatestAwsSdk": true,
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWS679f53fac002430cb0da5b7982bd22872D164C4C",
+            "Arn",
+          ],
+        },
+        "Update": {
+          "Fn::Join": [
+            "",
+            [
+              "{"service":"SecurityAgent","action":"verifyTargetDomain","parameters":{"targetDomainId":"",
+              {
+                "Fn::GetAtt": [
+                  "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                  "TargetDomainId",
+                ],
+              },
+              ""},"physicalResourceId":{"id":"",
+              {
+                "Fn::Join": [
+                  ":",
+                  [
+                    "verify-target-domain",
+                    {
+                      "Fn::GetAtt": [
+                        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+                        "TargetDomainId",
+                      ],
+                    },
+                    "3",
+                  ],
+                ],
+              },
+              ""},"outputPaths":["status","targetDomainId","verificationStatusReason"]}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWS",
+      "UpdateReplacePolicy": "Delete",
+    },
     "AgentSpacesMonitorAssociation3544C161": {
       "Properties": {
         "AgentSpaceId": {
@@ -909,22 +1800,9 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
               "TargetDomainId",
             ],
           },
-          {
-            "Fn::GetAtt": [
-              "AgentSpacesTargetDomainAdminTanstackAwsExamplesComE1F8E255",
-              "TargetDomainId",
-            ],
-          },
         ],
       },
       "Type": "AWS::SecurityAgent::AgentSpace",
-    },
-    "AgentSpacesTargetDomainAdminTanstackAwsExamplesComE1F8E255": {
-      "Properties": {
-        "TargetDomainName": "admin.tanstack-aws-examples.com",
-        "VerificationMethod": "DNS_TXT",
-      },
-      "Type": "AWS::SecurityAgent::TargetDomain",
     },
     "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77": {
       "Properties": {
@@ -1373,6 +2251,99 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
       },
       "Type": "AWS::IAM::Policy",
     },
+    "GitHubActionsPentestGateRoleDefaultPolicyEE2C192C": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "securityagent:BatchGetFindings",
+                "securityagent:BatchGetPentestJobs",
+                "securityagent:ListFindings",
+                "securityagent:ListIntegratedResources",
+                "securityagent:StartPentestJob",
+                "securityagent:StopPentestJob",
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Sid": "PentestGate",
+            },
+            {
+              "Action": "cloudformation:DescribeStacks",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":cloudformation:us-east-2:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":stack/WorkloadRegionAccountSetupStack/*",
+                  ],
+                ],
+              },
+              "Sid": "ReadSecurityAgentOutputs",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "GitHubActionsPentestGateRoleDefaultPolicyEE2C192C",
+        "Roles": [
+          {
+            "Ref": "GitHubActionsPentestGateRoleF51E8785",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "GitHubActionsPentestGateRoleF51E8785": {
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                },
+                "StringLike": {
+                  "token.actions.githubusercontent.com:sub": "repo:JohannesKonings/tanstack-aws:*",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId",
+                      },
+                      ":oidc-provider/token.actions.githubusercontent.com",
+                    ],
+                  ],
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Allows GitHub Actions from JohannesKonings/tanstack-aws to start a Security Agent pentest.",
+        "MaxSessionDuration": 7200,
+        "RoleName": "GitHubActionsSecurityAgentPentestRole",
+      },
+      "Type": "AWS::IAM::Role",
+    },
     "OpsAgentSecondaryAccountRoleAllowCreateServiceLinkedRoles4CDA7DC6": {
       "Properties": {
         "PolicyDocument": {
@@ -1449,6 +2420,255 @@ exports[`WorkloadRegionAccountSetupStack > creates shared Aurora PostgreSQL Serv
         "RoleName": "DevOpsAgentRole-SecondaryAccount",
       },
       "Type": "AWS::IAM::Role",
+    },
+    "SecurityAgentPentest5AF3963A": {
+      "DependsOn": [
+        "AgentSpacesApplication6072E980",
+        "AgentSpacesApplicationRoleDefaultPolicyA0431784",
+        "AgentSpacesApplicationRoleAF26C5E8",
+        "AgentSpacesAssumableRole4C0632B1",
+        "AgentSpacesDevOpsAgentSpace97E8766B",
+        "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C",
+        "AgentSpacesDomainVerificationPause2F43A34B6",
+        "AgentSpacesDomainVerificationPause316AED789",
+        "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43",
+        "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+        "AgentSpacesDomainVerificationVerificationPauseLogGroupA1C4502E",
+        "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+        "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventLogGroup8F75C3FA",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+        "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+        "AgentSpacesDomainVerificationVerifyTargetDomain171FFD185",
+        "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+        "AgentSpacesDomainVerificationVerifyTargetDomain275AC2A77",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3F4D9D03D",
+        "AgentSpacesMonitorAssociation3544C161",
+        "AgentSpacesOperatorRoleEF0F6160",
+        "AgentSpacesSecurityAgentSpace5FCFD0D4",
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+        "SecurityAgentPentestServiceRoleDefaultPolicyDD17E170",
+      ],
+      "Properties": {
+        "AgentSpaceId": {
+          "Fn::GetAtt": [
+            "AgentSpacesSecurityAgentSpace5FCFD0D4",
+            "AgentSpaceId",
+          ],
+        },
+        "Assets": {
+          "Endpoints": [
+            {
+              "Uri": "https://tanstack-aws-examples.com",
+            },
+          ],
+        },
+        "CiCdConfiguration": {
+          "Enabled": true,
+        },
+        "ServiceRole": {
+          "Fn::GetAtt": [
+            "SecurityAgentPentestServiceRole70319836",
+            "Arn",
+          ],
+        },
+        "Title": "tanstack-aws production",
+      },
+      "Type": "AWS::SecurityAgent::Pentest",
+    },
+    "SecurityAgentPentestServiceRole70319836": {
+      "DependsOn": [
+        "AgentSpacesApplication6072E980",
+        "AgentSpacesApplicationRoleDefaultPolicyA0431784",
+        "AgentSpacesApplicationRoleAF26C5E8",
+        "AgentSpacesAssumableRole4C0632B1",
+        "AgentSpacesDevOpsAgentSpace97E8766B",
+        "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C",
+        "AgentSpacesDomainVerificationPause2F43A34B6",
+        "AgentSpacesDomainVerificationPause316AED789",
+        "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43",
+        "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+        "AgentSpacesDomainVerificationVerificationPauseLogGroupA1C4502E",
+        "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+        "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventLogGroup8F75C3FA",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+        "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+        "AgentSpacesDomainVerificationVerifyTargetDomain171FFD185",
+        "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+        "AgentSpacesDomainVerificationVerifyTargetDomain275AC2A77",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3F4D9D03D",
+        "AgentSpacesMonitorAssociation3544C161",
+        "AgentSpacesOperatorRoleEF0F6160",
+        "AgentSpacesSecurityAgentSpace5FCFD0D4",
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+      ],
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "<arn>",
+                },
+                "StringEquals": {
+                  "aws:SourceAccount": "<account-id>",
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "securityagent.amazonaws.com",
+              },
+              "Sid": "AllowSecurityAgentAssumeRole",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "Role AWS Security Agent assumes while running the tanstack-aws pentest.",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "SecurityAgentPentestServiceRoleDefaultPolicyDD17E170": {
+      "DependsOn": [
+        "AgentSpacesApplication6072E980",
+        "AgentSpacesApplicationRoleDefaultPolicyA0431784",
+        "AgentSpacesApplicationRoleAF26C5E8",
+        "AgentSpacesAssumableRole4C0632B1",
+        "AgentSpacesDevOpsAgentSpace97E8766B",
+        "AgentSpacesDomainVerificationOwnershipTxtRecord78E51B5C",
+        "AgentSpacesDomainVerificationPause2F43A34B6",
+        "AgentSpacesDomainVerificationPause316AED789",
+        "AgentSpacesDomainVerificationReadVerificationDetailsCustomResourcePolicyE9F66E43",
+        "AgentSpacesDomainVerificationReadVerificationDetails3B5337FD",
+        "AgentSpacesDomainVerificationVerificationPauseLogGroupA1C4502E",
+        "AgentSpacesDomainVerificationVerificationPause02D4FE2C",
+        "AgentSpacesDomainVerificationVerificationPauseServiceRole20289169",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventLogGroup8F75C3FA",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventA1583086",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleDefaultPolicy1267BDE4",
+        "AgentSpacesDomainVerificationVerificationPauseProviderframeworkonEventServiceRoleE17C25F3",
+        "AgentSpacesDomainVerificationVerifyTargetDomain1CustomResourcePolicy22304E51",
+        "AgentSpacesDomainVerificationVerifyTargetDomain171FFD185",
+        "AgentSpacesDomainVerificationVerifyTargetDomain2CustomResourcePolicy5EDA2DEF",
+        "AgentSpacesDomainVerificationVerifyTargetDomain275AC2A77",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3CustomResourcePolicy501B0F96",
+        "AgentSpacesDomainVerificationVerifyTargetDomain3F4D9D03D",
+        "AgentSpacesMonitorAssociation3544C161",
+        "AgentSpacesOperatorRoleEF0F6160",
+        "AgentSpacesSecurityAgentSpace5FCFD0D4",
+        "AgentSpacesTargetDomainTanstackAwsExamplesCom02D4AD77",
+      ],
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "iam:GetRole",
+                "iam:SimulatePrincipalPolicy",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "SecurityAgentPentestServiceRole70319836",
+                  "Arn",
+                ],
+              },
+              "Sid": "ReadOwnRole",
+            },
+            {
+              "Action": "secretsmanager:GetSecretValue",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":secretsmanager:us-east-2:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":secret:tanstack-aws-security*",
+                  ],
+                ],
+              },
+              "Sid": "ReadPentestSecrets",
+            },
+            {
+              "Action": "logs:CreateLogGroup",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceAccount": "<account-id>",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:us-east-2:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":log-group:/aws/securityagent/tanstack-aws-security*",
+                  ],
+                ],
+              },
+              "Sid": "CreatePentestLogGroup",
+            },
+            {
+              "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceAccount": "<account-id>",
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":logs:us-east-2:",
+                    {
+                      "Ref": "AWS::AccountId",
+                    },
+                    ":log-group:/aws/securityagent/tanstack-aws-security*:log-stream:tanstack-aws-security*",
+                  ],
+                ],
+              },
+              "Sid": "WritePentestLogs",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "SecurityAgentPentestServiceRoleDefaultPolicyDD17E170",
+        "Roles": [
+          {
+            "Ref": "SecurityAgentPentestServiceRole70319836",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "SharedAuroraClusterArnParameterD7B51CC3": {
       "Properties": {

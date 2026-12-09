@@ -47,5 +47,5 @@ The Security Agent space and the DevOps Agent space in the workload region. Each
 _Avoid_: Security and devops agent, the agent
 
 **Security Agent target domain**:
-A hostname registered on the Security Agent space so penetration tests can include it. Ownership is checked with a DNS TXT record. The production names are `tanstack-aws-examples.com` and `admin.tanstack-aws-examples.com`.
+A hostname registered on the Security Agent space so penetration tests can include it. Ownership is checked with a DNS TXT record. The registered name is the apex `tanstack-aws-examples.com`. That proof covers subdomains, including `admin.tanstack-aws-examples.com`.
 _Avoid_: test domain, pentest host, verified domain

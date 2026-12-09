@@ -194,6 +194,36 @@ type AccountSetupEnvSource = Partial<
   >
 >;
 
+export type SecurityAgentGithubIntegrationEnv = {
+  readonly integrationId: string;
+  readonly providerResourceId: string;
+  readonly branch: string;
+};
+
+/**
+ * Optional GitHub integration for the Security Agent pentest.
+ * Both values come from the console after the repository is connected.
+ * Omit both until then. Setting only one fails synthesis.
+ */
+export function resolveSecurityAgentGithubIntegration(
+  env: {
+    SECURITY_AGENT_GITHUB_INTEGRATION_ID?: string;
+    SECURITY_AGENT_GITHUB_PROVIDER_RESOURCE_ID?: string;
+  } = process.env,
+): SecurityAgentGithubIntegrationEnv | undefined {
+  const integrationId = env.SECURITY_AGENT_GITHUB_INTEGRATION_ID?.trim() ?? '';
+  const providerResourceId = env.SECURITY_AGENT_GITHUB_PROVIDER_RESOURCE_ID?.trim() ?? '';
+  if (integrationId.length === 0 && providerResourceId.length === 0) {
+    return undefined;
+  }
+  if (integrationId.length === 0 || providerResourceId.length === 0) {
+    throw new Error(
+      'Set both SECURITY_AGENT_GITHUB_INTEGRATION_ID and SECURITY_AGENT_GITHUB_PROVIDER_RESOURCE_ID, or neither.',
+    );
+  }
+  return { integrationId, providerResourceId, branch: 'main' };
+}
+
 export function resolveAccountSetupEnv(
   env: AccountSetupEnvSource = process.env as AccountSetupEnvSource,
 ): AccountSetupEnv {
