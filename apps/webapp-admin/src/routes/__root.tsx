@@ -10,8 +10,9 @@ import {
 } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import type { ReactNode } from 'react';
-import { useAuth } from '#apps/webapp-admin/auth/bindings.ts';
+import { authQueryOptions, useAuth } from '#apps/webapp-admin/auth/bindings.ts';
 import { authClient } from '#apps/webapp-admin/auth/client.ts';
+import { signOutToSignIn } from '#apps/webapp-admin/auth/sign-out.ts';
 import { pingAurora } from '#apps/webapp-admin/db-aurora/ping.ts';
 import { DevtoolsGate } from '../components/devtools-gate';
 import appCss from '#apps/webapp-admin/styles.css?url';
@@ -51,6 +52,7 @@ function RootComponent() {
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const ping = useServerFn(pingAurora);
   const router = useRouter();
+  const { queryClient } = Route.useRouteContext();
   const { user } = useAuth();
   return (
     <html lang="en">
@@ -72,7 +74,12 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
                   type="button"
                   className="cursor-pointer text-sm text-zinc-300"
                   onClick={() => {
-                    void authClient.signOut().then(() => router.navigate({ to: '/sign-in' }));
+                    void signOutToSignIn({
+                      navigate: (to) => router.navigate({ to }),
+                      queryClient,
+                      queryKey: authQueryOptions().queryKey,
+                      signOut: () => authClient.signOut(),
+                    });
                   }}
                 >
                   Sign out
