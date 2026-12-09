@@ -1,9 +1,16 @@
+import { App, Stack } from 'aws-cdk-lib';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   webFunctionMaxEnvironmentsForStage,
   webFunctionRateLimitForStage,
 } from '../lambda-reserved-concurrency.ts';
 import { synthesizeWorkloadStack } from '../testing/synthesize-workload-stack.ts';
+import {
+  ADMIN_AUTH_SECRET_ARN_ENV,
+  ADMIN_AUTH_SECRET_KEYS,
+  AdminAuth,
+  PRODUCTION_ADMIN_AUTH_BASE_URL,
+} from './AdminAuth.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -47,11 +54,14 @@ const pushActions = (actions: string[], statement: unknown): void => {
   }
 };
 
-const actionsForRole = (
+const statementsForRole = (
   resources: Record<string, Record<string, unknown>>,
   roleId: string,
-): string[] => {
-  const actions: string[] = [];
+): Record<string, unknown>[] => {
+  const statements: Record<string, unknown>[] = [];
+  const push = (statement: unknown): void => {
+    if (isRecord(statement)) statements.push(statement);
+  };
 
   for (const [logicalId, resource] of Object.entries(resources)) {
     if (!isRecord(resource.Properties)) continue;
@@ -61,9 +71,9 @@ const actionsForRole = (
       if (!Array.isArray(inlinePolicies)) continue;
       for (const policy of inlinePolicies) {
         if (!isRecord(policy) || !isRecord(policy.PolicyDocument)) continue;
-        const statements = policy.PolicyDocument.Statement;
-        if (!Array.isArray(statements)) continue;
-        for (const statement of statements) pushActions(actions, statement);
+        const roleStatements = policy.PolicyDocument.Statement;
+        if (!Array.isArray(roleStatements)) continue;
+        for (const statement of roleStatements) push(statement);
       }
     }
 
@@ -72,9 +82,20 @@ const actionsForRole = (
     if (!Array.isArray(roles) || !roles.some((role) => logicalRoleId(role) === roleId)) continue;
     const document = resource.Properties.PolicyDocument;
     if (!isRecord(document) || !Array.isArray(document.Statement)) continue;
-    for (const statement of document.Statement) pushActions(actions, statement);
+    for (const statement of document.Statement) push(statement);
   }
 
+  return statements;
+};
+
+const actionsForRole = (
+  resources: Record<string, Record<string, unknown>>,
+  roleId: string,
+): string[] => {
+  const actions: string[] = [];
+  for (const statement of statementsForRole(resources, roleId)) {
+    pushActions(actions, statement);
+  }
   return actions;
 };
 
@@ -249,6 +270,84 @@ describe('admin server grants and stack outputs', () => {
         'dynamodb:PutItem',
       ]),
     );
+  }, 180_000);
+
+  it('gives the admin function the auth secret ARN and a viewer-host function', () => {
+    const resources = resourcesOf(synthesizeWorkloadStack('feature-checkout'));
+    const revision = Object.values(resources).find(
+      (resource) => resource.Type === 'AWS::Lambda::WebFunctionRevision',
+    );
+    if (
+      !revision ||
+      !isRecord(revision.Properties) ||
+      !isRecord(revision.Properties.ServiceConfig)
+    ) {
+      throw new Error('Synthesized template has no web function revision');
+    }
+    const variables = revision.Properties.ServiceConfig.EnvironmentVariables;
+    if (!isRecord(variables)) {
+      throw new Error('Admin web function is missing environment variables');
+    }
+    const variablesJson = JSON.stringify(variables);
+    expect(variablesJson).not.toContain('SecretString');
+    expect(variablesJson).not.toContain('replace-me');
+    expect(variablesJson).not.toContain('resolve:secretsmanager');
+    for (const key of ADMIN_AUTH_SECRET_KEYS) {
+      expect(variables).not.toHaveProperty(key);
+    }
+    expect(variables).toHaveProperty(ADMIN_AUTH_SECRET_ARN_ENV);
+    expect(variables).not.toHaveProperty('BETTER_AUTH_URL');
+
+    const authSecretIds = Object.entries(resources)
+      .filter(([, resource]) => resource.Type === 'AWS::SecretsManager::Secret')
+      .map(([logicalId]) => logicalId);
+    expect(authSecretIds).toHaveLength(1);
+    const authSecretId = authSecretIds[0];
+    if (!authSecretId) {
+      throw new Error('Synthesized template has no admin auth secret');
+    }
+    const readsAuthSecret = statementsForRole(resources, webFunctionRoleId(resources)).some(
+      (statement) => {
+        const serialized = JSON.stringify(statement);
+        const action = statement.Action;
+        const readsValue =
+          action === 'secretsmanager:GetSecretValue' ||
+          (Array.isArray(action) && action.includes('secretsmanager:GetSecretValue'));
+        return readsValue && serialized.includes(authSecretId);
+      },
+    );
+    expect(readsAuthSecret).toBe(true);
+
+    const prodAuth = new AdminAuth(new Stack(new App(), 'ProdAuth'), 'AdminAuth', {
+      appStage: 'prod',
+    });
+    expect(prodAuth.environment.BETTER_AUTH_URL).toBe(PRODUCTION_ADMIN_AUTH_BASE_URL);
+    expect(prodAuth.environment).toHaveProperty(ADMIN_AUTH_SECRET_ARN_ENV);
+    expect(prodAuth.environment).not.toHaveProperty('BETTER_AUTH_SECRET');
+    const branchAuth = new AdminAuth(new Stack(new App(), 'BranchAuth'), 'AdminAuth', {
+      appStage: 'feature-checkout',
+    });
+    expect(Object.keys(branchAuth.environment)).toEqual([ADMIN_AUTH_SECRET_ARN_ENV]);
+
+    const publicVariables = publicWebappFunction(resources).Properties;
+    if (
+      !isRecord(publicVariables) ||
+      !isRecord(publicVariables.Environment) ||
+      !isRecord(publicVariables.Environment.Variables)
+    ) {
+      throw new Error('Public webapp function is missing environment variables');
+    }
+    expect(publicVariables.Environment.Variables).not.toHaveProperty('BETTER_AUTH_SECRET');
+    expect(publicVariables.Environment.Variables).not.toHaveProperty(ADMIN_AUTH_SECRET_ARN_ENV);
+
+    const functions = Object.values(resources).filter(
+      (resource) => resource.Type === 'AWS::CloudFront::Function',
+    );
+    expect(functions).toHaveLength(1);
+    const secrets = Object.values(resources).filter(
+      (resource) => resource.Type === 'AWS::SecretsManager::Secret',
+    );
+    expect(secrets).toHaveLength(1);
   }, 180_000);
 
   it('publishes the admin distribution and web function endpoint', () => {

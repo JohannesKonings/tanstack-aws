@@ -29,6 +29,13 @@ type WorkloadFrontendBaseProps = {
    * `aurora` grants the Data API, the database secret, and the account key.
    */
   serverGrants?: WebappServerGrants;
+  /** Merged into the server Lambda environment. Admin passes the auth secret ARN. */
+  additionalEnvironment?: Record<string, string>;
+  /**
+   * Viewer-request function that copies the public host into `x-forwarded-host`.
+   * Admin auth builds its callback URL from that host on stages without a fixed hostname.
+   */
+  forwardViewerHost?: boolean;
 };
 
 type WorkloadFrontendProps = WorkloadFrontendBaseProps &
@@ -60,7 +67,9 @@ export class WorkloadFrontend extends Construct {
       publicAssetPath,
       customHostname,
       certificate,
+      additionalEnvironment,
       attachProtectedWebAcl,
+      forwardViewerHost,
       serverGrants = 'workload',
     } = props;
 
@@ -69,6 +78,7 @@ export class WorkloadFrontend extends Construct {
         ? {
             kind: 'web' as const,
             fn: new WebappServerWebFunction(this, 'WebappServer', {
+              additionalEnvironment,
               appStage,
               environment,
               serverAssetPath,
@@ -105,6 +115,7 @@ export class WorkloadFrontend extends Construct {
       certificate,
       customHostname,
       description: `tanstack-aws ${appLabel} (${appStage})`,
+      forwardViewerHost,
       server:
         webappServer.kind === 'web'
           ? webappServer

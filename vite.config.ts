@@ -2,6 +2,7 @@ import { defineWorkspaceConfig } from '@jaykingson/vite-plus-base';
 import {
   accountSetupImportBoundaries,
   applicationImportBoundaries,
+  authPackageImportBoundaries,
   cdkAppImportBoundaries,
   webappAdminImportBoundaries,
   webappImportBoundaries,
@@ -120,6 +121,7 @@ export default defineWorkspaceConfig({
       'cdk.out/**',
       'apps/webapp/src/routeTree.gen.ts',
       'apps/webapp-admin/src/routeTree.gen.ts',
+      'packages/auth/src/schema.ts',
       'packages/tanstack-ds/registry/**/*.tsx',
     ],
     categories: {
@@ -157,6 +159,7 @@ export default defineWorkspaceConfig({
     overrides: [
       accountSetupImportBoundaries,
       applicationImportBoundaries,
+      authPackageImportBoundaries,
       cdkAppImportBoundaries,
       webappAdminImportBoundaries,
       webappImportBoundaries,
@@ -172,6 +175,7 @@ export default defineWorkspaceConfig({
       'packages/tanstack-ds/public/r/**',
       'apps/webapp/src/routeTree.gen.ts',
       'apps/webapp-admin/src/routeTree.gen.ts',
+      'packages/auth/src/schema.ts',
       '.agents/skills/diagram-design/**',
       'docs/diagrams/**',
       'docs/posters/**',

@@ -71,7 +71,7 @@ Two TanStack Start apps share one workload stack (`TanstackAwsStack-<stage>`). E
 
 ![Webapp runtime architecture](./docs/posters/tanstack-webapp-architecture.png)
 
-**Webapp admin.** CloudFront’s default behavior is the Lambda Web Function endpoint (Node.js 26.x, IAM auth). CloudFront signs with origin access control (SigV4 `always-amz-auth`). This distribution has no WebACL, because a pricing-plan WebACL can attach to only one distribution. The admin UI reads Aurora stage-database counts. Its role is limited to the Aurora Data API, the database secret, and the account key. The endpoint caps concurrent environments and request rate by stage.
+**Webapp admin.** CloudFront’s default behavior is the Lambda Web Function endpoint (Node.js 26.x, IAM auth). CloudFront signs with origin access control (SigV4 `always-amz-auth`). This distribution has no WebACL, because a pricing-plan WebACL can attach to only one distribution. The admin UI reads Aurora stage-database counts and signs in with GitHub or Microsoft Entra ID. Its role is limited to the Aurora Data API, the database secret, and the account key. The endpoint caps concurrent environments and request rate by stage. Operator setup is [Admin auth](./docs/admin-auth.md).
 
 ![Webapp admin runtime architecture](./docs/posters/tanstack-webapp-admin-architecture.png)
 

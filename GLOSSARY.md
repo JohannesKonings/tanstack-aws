@@ -22,6 +22,10 @@ _Avoid_: main app, customer app, frontend
 The internal admin console — a separate TanStack Start application for operations and administration.
 _Avoid_: admin app, backoffice, dashboard
 
+**Admin auth**:
+Sign-in for **Webapp admin** through GitHub or Microsoft Entra ID. The reusable package is `@tanstack-aws/auth`. Session tables live in PostgreSQL schema `auth`.
+_Avoid_: admin login, OAuth package
+
 ## Persons demos
 
 **Person**:

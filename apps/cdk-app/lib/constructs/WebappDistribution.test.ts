@@ -211,6 +211,87 @@ describe('CloudFront viewer certificate', () => {
   });
 });
 
+/**
+ * Headers a CloudFront Function must not add or modify.
+ * Disallowed and viewer-request read-only lists:
+ * https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/edge-function-restrictions-all.html
+ */
+const cloudFrontFunctionRestrictedHeader = (name: string): boolean => {
+  const header = name.toLowerCase();
+  if (
+    header.startsWith('x-amz-cf-') ||
+    header.startsWith('x-amzn-') ||
+    header.startsWith('x-edge-') ||
+    header.startsWith('x-accel-')
+  ) {
+    return true;
+  }
+
+  return new Set([
+    'connection',
+    'content-length',
+    'expect',
+    'keep-alive',
+    'proxy-authenticate',
+    'proxy-authorization',
+    'proxy-connection',
+    'trailer',
+    'transfer-encoding',
+    'upgrade',
+    'via',
+    'x-cache',
+    'x-forwarded-proto',
+    'x-real-ip',
+    'cloudfront-viewer-cert-pem',
+    'client-cert',
+    'client-cert-chain',
+  ]).has(header);
+};
+
+const assignedHeaderNames = (functionCode: string): string[] => {
+  return [...functionCode.matchAll(/headers\s*\[\s*['"]([^'"]+)['"]\s*\]\s*=/g)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  );
+};
+
+const cloudFrontFunctionCodes = (template: unknown): string[] => {
+  return resourcesOfType(template, 'AWS::CloudFront::Function').flatMap((resource) => {
+    if (!isRecord(resource.Properties)) {
+      return [];
+    }
+    const { FunctionCode: functionCode } = resource.Properties;
+    return typeof functionCode === 'string' ? [functionCode] : [];
+  });
+};
+
+describe('viewer host CloudFront function', () => {
+  it('stamps x-forwarded-host and never sets a restricted header', () => {
+    const app = new App();
+    const stack = new Stack(app, 'TestStack', {
+      env: { account: '123456789012', region: 'us-east-1' },
+    });
+    const assetsBucket = new Bucket(stack, 'AssetsBucket');
+    const webappServerApi = new RestApi(stack, 'Api');
+    webappServerApi.root.addMethod('GET', new MockIntegration());
+
+    new WebappDistribution(stack, 'WebappDistribution', {
+      appStage: 'dev',
+      assetsBucket,
+      description: 'tanstack-aws admin (dev)',
+      forwardViewerHost: true,
+      server: { kind: 'api', api: webappServerApi },
+    });
+
+    const template = app.synth().getStackByName(stack.stackName).template;
+    const functionCodes = cloudFrontFunctionCodes(template);
+    expect(functionCodes).toHaveLength(1);
+
+    const assigned = functionCodes.flatMap(assignedHeaderNames);
+    expect(assigned.map((header) => header.toLowerCase())).toContain('x-forwarded-host');
+    expect(assigned.filter(cloudFrontFunctionRestrictedHeader)).toEqual([]);
+  });
+});
+
 describe('WebappDistribution web function origin', () => {
   it('signs the home-region endpoint with SigV4 always-amz-auth and lets CloudFront invoke it', () => {
     const app = new App();
