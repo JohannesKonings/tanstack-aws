@@ -71,7 +71,8 @@ const formatSseEvent = (event: Record<string, unknown>): string => {
     entity: event.entity,
     oldEntity: event.oldEntity,
   };
-  return `event: change\nid: ${event.sk}\ndata: ${JSON.stringify(data)}\n\n`;
+  const id = typeof event.sk === 'string' ? event.sk : '';
+  return `event: change\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`;
 };
 
 // =============================================================================
@@ -217,7 +218,7 @@ export const Route = createFileRoute('/api/persons-stream')({
 
             // Then poll at regular intervals
             pollIntervalId = setInterval(() => {
-              poll();
+              void poll();
             }, POLL_INTERVAL_MS);
 
             // Send heartbeats at regular intervals to keep connection alive

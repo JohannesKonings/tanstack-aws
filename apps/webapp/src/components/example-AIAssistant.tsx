@@ -128,7 +128,7 @@ export default function AIAssistant() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (input.trim()) {
-                  sendMessage(input.trim());
+                  void sendMessage(input.trim());
                   setInput('');
                 }
               }}
@@ -150,7 +150,7 @@ export default function AIAssistant() {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
                       if (input.trim()) {
-                        sendMessage(input.trim());
+                        void sendMessage(input.trim());
                         setInput('');
                       }
                     }

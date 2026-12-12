@@ -48,9 +48,9 @@ describe('loadAuthUser', () => {
   it('asks the server instead of trusting a cached user', async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     queryClient.setQueryData(['auth'], user);
-    vi.spyOn(queryClient, 'fetchQuery').mockResolvedValue(null);
+    const fetchQuery = vi.spyOn(queryClient, 'fetchQuery').mockResolvedValue(null);
 
     await expect(loadAuthUser(queryClient)).resolves.toBeNull();
-    expect(queryClient.fetchQuery).toHaveBeenCalled();
+    expect(fetchQuery).toHaveBeenCalled();
   });
 });

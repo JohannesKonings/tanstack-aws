@@ -23,8 +23,8 @@ function TRPCTodos() {
   const { mutate: addTodo } = useMutation({
     ...trpc.todos.add.mutationOptions(),
     onSuccess: () => {
-      refetch();
       setTodo('');
+      return refetch();
     },
   });
 

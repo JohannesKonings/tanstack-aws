@@ -12,7 +12,8 @@ import { drizzle } from 'drizzle-orm/aws-data-api/pg';
 import { describe, expect, it } from 'vite-plus/test';
 import * as schema from './schema.ts';
 
-type Row = Record<string, unknown>;
+type Scalar = string | number | boolean | null;
+type Row = Record<string, Scalar>;
 type Store = Map<string, Row[]>;
 
 const timestampColumns = new Set([
@@ -28,7 +29,7 @@ const booleanColumns = new Set(['email_verified']);
 const formatTimestamp = (date: Date): string =>
   date.toISOString().replace('T', ' ').replace('Z', '');
 
-const fieldValue = (field: Field | undefined): unknown => {
+const fieldValue = (field: Field | undefined): Scalar => {
   if (!field || field.isNull) return null;
   if (field.stringValue !== undefined) return field.stringValue;
   if (field.booleanValue !== undefined) return field.booleanValue;
@@ -37,12 +38,12 @@ const fieldValue = (field: Field | undefined): unknown => {
   throw new Error(`Unsupported Data API field ${JSON.stringify(field)}`);
 };
 
-const toField = (column: string, value: unknown): Field => {
+const toField = (column: string, value: Scalar | undefined): Field => {
   if (value === null || value === undefined) return { isNull: true };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number') return { longValue: value };
   if (typeof value === 'string') return { stringValue: value };
-  throw new Error(`Cannot encode ${column}=${String(value)}`);
+  throw new Error(`Cannot encode ${column}=${JSON.stringify(value)}`);
 };
 
 const typeName = (column: string): string => {
@@ -70,7 +71,7 @@ const comparisons = (sql: string): { column: string; operator: string; parameter
 const parameter = (
   parameters: { name?: string; value?: Field }[] | undefined,
   name: string,
-): unknown => {
+): Scalar => {
   const found = parameters?.find((entry) => entry.name === name);
   return fieldValue(found?.value);
 };
@@ -104,7 +105,7 @@ const tokenValue = (
   token: string,
   parameters: { name?: string; value?: Field }[] | undefined,
   now: string,
-): unknown => {
+): Scalar => {
   if (/^now\(\)$/i.test(token)) return now;
   if (/^default$/i.test(token)) return null;
   const parameterName = /:(\d+)::/.exec(token)?.[1];

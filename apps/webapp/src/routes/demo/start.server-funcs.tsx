@@ -66,7 +66,7 @@ function Home() {
   const submitTodo = useCallback(async () => {
     await addTodo({ data: todo });
     setTodo('');
-    router.invalidate();
+    await router.invalidate();
   }, [todo, router]);
 
   return (
@@ -92,7 +92,7 @@ function Home() {
           onChange={(e) => setTodo(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              submitTodo();
+              void submitTodo();
             }
           }}
           placeholder="Enter a new todo..."

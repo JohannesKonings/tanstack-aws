@@ -129,7 +129,7 @@ export default defineWorkspaceConfig({
       perf: 'warn',
       style: 'off',
     },
-    plugins: ['react'],
+    plugins: ['typescript', 'oxc', 'unicorn', 'react'],
     rules: {
       'capitalized-comments': 'off',
       'func-style': 'off',

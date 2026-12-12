@@ -51,7 +51,8 @@ const formatSseEvent = (event: Record<string, unknown>): string => {
     entity: event.entity,
     oldEntity: event.oldEntity,
   };
-  return `event: change\nid: ${event.sk}\ndata: ${JSON.stringify(data)}\n\n`;
+  const id = typeof event.sk === 'string' ? event.sk : '';
+  return `event: change\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`;
 };
 
 // =============================================================================

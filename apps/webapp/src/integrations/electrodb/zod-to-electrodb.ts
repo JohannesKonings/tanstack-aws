@@ -25,10 +25,10 @@ const resolveDefaultValue = (defaultValue: unknown): unknown => {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ElectroDBAttributeResult = Record<string, any>;
+type ElectroDBAttribute = Record<string, unknown>;
 
 // Handle wrapper types (optional, nullable, default)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handleWrapperType = (typeName: string, zodType: ZodType): any | null => {
+const handleWrapperType = (typeName: string, zodType: ZodType): ElectroDBAttribute | null => {
   if (typeName === 'optional' || typeName === 'nullable') {
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     return { ...convertZodType(unwrapSchema(zodType)), required: false };
@@ -44,8 +44,7 @@ const handleWrapperType = (typeName: string, zodType: ZodType): any | null => {
 };
 
 // Handle primitive types (string, number, boolean)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handlePrimitiveType = (typeName: string): any | null => {
+const handlePrimitiveType = (typeName: string): ElectroDBAttribute | null => {
   if (typeName === 'string') {
     return { type: 'string', required: true };
   }
@@ -59,8 +58,7 @@ const handlePrimitiveType = (typeName: string): any | null => {
 };
 
 // Handle enum types
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handleEnumType = (typeName: string, zodType: ZodType): any | null => {
+const handleEnumType = (typeName: string, zodType: ZodType): ElectroDBAttribute | null => {
   if (typeName === 'enum') {
     // Zod 4: .options is an array of enum values, or extract from entries object
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,8 +79,7 @@ const handleEnumType = (typeName: string, zodType: ZodType): any | null => {
 };
 
 // Handle collection types (array, object)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handleCollectionType = (typeName: string): any | null => {
+const handleCollectionType = (typeName: string): ElectroDBAttribute | null => {
   if (typeName === 'array' || typeName === 'tuple') {
     return { type: 'list', required: true };
   }
@@ -93,8 +90,7 @@ const handleCollectionType = (typeName: string): any | null => {
 };
 
 // Handle union and intersection types
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handleUnionType = (typeName: string): any | null => {
+const handleUnionType = (typeName: string): ElectroDBAttribute | null => {
   if (typeName === 'union') {
     return { type: 'any', required: true };
   }
@@ -105,8 +101,7 @@ const handleUnionType = (typeName: string): any | null => {
 };
 
 // Handle pipe/transform types
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handlePipeType = (typeName: string, zodType: ZodType): any | null => {
+const handlePipeType = (typeName: string, zodType: ZodType): ElectroDBAttribute | null => {
   if (typeName === 'pipe' || typeName === 'transform') {
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     return convertZodType(unwrapSchema(zodType));
@@ -115,8 +110,7 @@ const handlePipeType = (typeName: string, zodType: ZodType): any | null => {
 };
 
 // Handle literal types
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const handleLiteralType = (typeName: string, zodType: ZodType): any | null => {
+const handleLiteralType = (typeName: string, zodType: ZodType): ElectroDBAttribute | null => {
   if (typeName !== 'literal') {
     return null;
   }
@@ -137,8 +131,7 @@ const handleLiteralType = (typeName: string, zodType: ZodType): any | null => {
 /**
  * Convert a single Zod type to ElectroDB attribute definition
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const convertZodType = (zodType: ZodType): any => {
+const convertZodType = (zodType: ZodType): ElectroDBAttribute => {
   const typeName = getZodTypeName(zodType);
 
   return (
