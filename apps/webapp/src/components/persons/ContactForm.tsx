@@ -76,7 +76,7 @@ export const ContactForm = ({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        formApi.handleSubmit();
+        void formApi.handleSubmit();
       }}
       className="space-y-4"
     >

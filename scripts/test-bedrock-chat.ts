@@ -97,9 +97,9 @@ async function runConverseStream() {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const streamOnly = args.includes('--stream');
-  const converseOnly = args.includes('--converse');
+  const args = new Set(process.argv.slice(2));
+  const streamOnly = args.has('--stream');
+  const converseOnly = args.has('--converse');
 
   if (streamOnly) {
     await runConverseStream();

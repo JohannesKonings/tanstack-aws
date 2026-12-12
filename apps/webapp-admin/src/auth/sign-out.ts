@@ -16,7 +16,7 @@ export const signOutToSignIn = async (options: {
   if (result.error) {
     return false;
   }
-  await options.queryClient.removeQueries({ queryKey: options.queryKey });
+  options.queryClient.removeQueries({ queryKey: options.queryKey });
   await options.navigate(SIGN_IN_PATH);
   return true;
 };

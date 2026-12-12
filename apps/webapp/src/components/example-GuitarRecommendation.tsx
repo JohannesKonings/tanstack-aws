@@ -25,7 +25,7 @@ export default function GuitarRecommendation({ id }: { id: string }) {
             color="orange"
             size="sm"
             onClick={() => {
-              navigate({
+              void navigate({
                 to: '/example/guitars/$guitarId',
                 params: { guitarId: guitar.id.toString() },
               });

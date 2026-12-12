@@ -461,7 +461,7 @@ function ChatPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (input.trim() && !budget.overBudget) {
-                sendMessage(input.trim());
+                void sendMessage(input.trim());
                 setInput('');
               }
             }}
@@ -487,7 +487,7 @@ function ChatPage() {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     if (input.trim() && !budget.overBudget) {
-                      sendMessage(input.trim());
+                      void sendMessage(input.trim());
                       setInput('');
                     }
                   }

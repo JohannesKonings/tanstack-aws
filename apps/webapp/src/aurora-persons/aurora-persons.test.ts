@@ -103,13 +103,11 @@ describe('Aurora persons', () => {
       employments: [],
       person: null,
     });
-    expect(statements.map((statement) => tableOf(statement.sql)).sort()).toEqual([
-      'addresses',
-      'bank_accounts',
-      'contacts',
-      'employments',
-      'persons',
-    ]);
+    expect(
+      statements
+        .map((statement) => tableOf(statement.sql))
+        .sort((a, b) => (a ?? '').localeCompare(b ?? '')),
+    ).toEqual(['addresses', 'bank_accounts', 'contacts', 'employments', 'persons']);
     const personStatement = statements.find((statement) => tableOf(statement.sql) === 'persons');
     expect(personStatement?.sql).toContain('"gender"');
     expect(personStatement?.sql).toContain('"dateOfBirth"');

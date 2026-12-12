@@ -65,7 +65,9 @@ describe('stage database counts', () => {
       employments: 1,
       persons: 4,
     });
-    expect(statements.map((statement) => statement.sql).sort()).toEqual([
+    expect(
+      statements.map((statement) => statement.sql).sort((a, b) => (a ?? '').localeCompare(b ?? '')),
+    ).toEqual([
       'select count(*) from "default"."addresses"',
       'select count(*) from "default"."bank_accounts"',
       'select count(*) from "default"."contacts"',

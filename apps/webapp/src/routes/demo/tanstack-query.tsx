@@ -79,11 +79,11 @@ function TanStackQueryDemo() {
 
   const [todo, setTodo] = useState('');
 
-  const submitTodo = useCallback(async () => {
+  const submitTodo = useCallback(() => {
     if (todo.trim() === '') {
       return;
     }
-    await addTodo({ name: todo, status: 'pending' });
+    addTodo({ name: todo, status: 'pending' });
     setTodo('');
   }, [addTodo, todo]);
 

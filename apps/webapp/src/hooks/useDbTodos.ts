@@ -4,7 +4,7 @@ import { todosCollection } from '#apps/webapp/db-collections/todos';
 import type { Todo } from '../types/todo';
 
 export function useTodo() {
-  const addTodo = async ({ name, status }: Omit<Todo, 'id'>) => {
+  const addTodo = ({ name, status }: Omit<Todo, 'id'>) => {
     // oxlint-disable-next-line no-magic-numbers
     const randomId = Math.floor(Math.random() * 1000000);
     todosCollection.insert({ id: randomId, name, status });

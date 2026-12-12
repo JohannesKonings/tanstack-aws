@@ -59,9 +59,7 @@ export const todosCollection = createCollection(
         name: mutation.modified.name,
         status: mutation.modified.status,
       }));
-      for (const item of newItems) {
-        api.createTodo(item);
-      }
+      await Promise.all(newItems.map((item) => api.createTodo(item)));
     },
     onUpdate: async ({ transaction }) => {
       const updates = transaction.mutations.map((mutation) => ({
