@@ -17,7 +17,7 @@
     "better-auth": "1.7.29"
   },
   "devDependencies": {
-    "@aws-sdk/client-rds-data": "3.1175.0",
+    "@aws-sdk/client-rds-data": "3.1188.0",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-start": "^1.170.0",
     "auth": "1.7.29",
