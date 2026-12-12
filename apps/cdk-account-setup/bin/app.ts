@@ -11,8 +11,12 @@ import {
 import { GLOBAL_SERVICES_REGION, WORKLOAD_REGION } from '../../../lib/workload-region.ts';
 import { AccountFoundationStack } from '../lib/account-foundation-stack.ts';
 import { AccountSetupStack } from '../lib/account-setup-stack.ts';
-import { resolveAccountSetupEnv } from '../lib/app-config.ts';
+import {
+  resolveAccountSetupEnv,
+  resolveSecurityAgentGithubIntegration,
+} from '../lib/app-config.ts';
 import { createAccountSetupApp } from '../lib/cdk-app.ts';
+import { WORKLOAD_REGION_ACCOUNT_SETUP_STACK_NAME } from '../lib/constructs/GitHubActionsPentestGate.ts';
 import { WorkloadRegionAccountSetupStack } from '../lib/workload-region-account-setup-stack.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -37,9 +41,10 @@ const accountFoundationStack = new AccountFoundationStack(app, 'AccountFoundatio
   },
 });
 
+const securityAgentGithubIntegration = resolveSecurityAgentGithubIntegration();
 const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
   app,
-  'WorkloadRegionAccountSetupStack',
+  WORKLOAD_REGION_ACCOUNT_SETUP_STACK_NAME,
   {
     env: {
       account: accountSetupEnv.AWS_ACCOUNT_ID,
@@ -49,6 +54,7 @@ const workloadRegionAccountSetupStack = new WorkloadRegionAccountSetupStack(
     encryptionKey: accountFoundationStack.key,
     auroraSnapshotIdentifier: accountSetupEnv.DB_FROM_SNAPSHOT_ARN,
     opsAgentMonitoringAccountId: accountSetupEnv.OPS_AGENT_MONITORING_ACCOUNT_ID,
+    ...(securityAgentGithubIntegration ? { securityAgentGithubIntegration } : {}),
   },
 );
 // Aurora uses the foundation key. Alarm forwarding also reads the webhook URL
