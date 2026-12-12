@@ -28,7 +28,7 @@
     "@tanstack/ai-client": "^1.2.1",
     "@tanstack/ai-react": "^1.1.1",
     "@tanstack/query-db-collection": "^1.5.2",
-    "@tanstack/react-db": "1.0.0-rc.1.5",
+    "@tanstack/react-db": "1.0.0-rc.1.8",
     "@tanstack/react-devtools": "0.10.15",
     "@tanstack/react-form": "1.33.5",
     "@tanstack/react-query": "^5.108.4",
