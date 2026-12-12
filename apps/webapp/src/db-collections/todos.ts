@@ -15,7 +15,7 @@ const api = {
     return todoSchema.array().parse(data);
   },
 
-  async createTodo(todo: Omit<Todo, 'id'>) {
+  async createTodo(todo: Todo) {
     await fetch(todoApiPath, {
       method: 'POST',
       headers: {
@@ -55,7 +55,7 @@ export const todosCollection = createCollection(
     getKey: (item) => item.id,
     onInsert: async ({ transaction }) => {
       const newItems = transaction.mutations.map((mutation) => ({
-        id: Math.random(), // Temporary ID; real ID should be assigned by the server
+        id: mutation.modified.id,
         name: mutation.modified.name,
         status: mutation.modified.status,
       }));
